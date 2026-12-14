@@ -4,6 +4,7 @@ import dev.astrodock.AssemblerPunchPayload;
 import dev.astrodock.AssemblerTogglePayload;
 import dev.astrodock.AstroDock;
 import dev.astrodock.PhysicsAssemblerBlock;
+import dev.astrodock.PhysicsAssemblerHold;
 import dev.astrodock.PhysicsAssemblerLever;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -23,7 +24,7 @@ import org.lwjgl.glfw.GLFW;
 @Mod(value = AstroDock.MOD_ID, dist = Dist.CLIENT)
 public final class AstroDockClient {
     private static Interaction interaction;
-    private static boolean attackHandled;
+    private static Attack attack;
 
     public AstroDockClient() {
         PhysicsAssemblerBlock.setClientInteraction(AstroDockClient::begin);
@@ -72,8 +73,29 @@ public final class AstroDockClient {
 
     private static void onTick(final ClientTickEvent.Post event) {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || !minecraft.options.keyAttack.isDown()) {
-            attackHandled = false;
+        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null) {
+            attack = null;
+        } else if (!minecraft.options.keyAttack.isDown()) {
+            releaseAttack(minecraft);
+        } else if (attack != null) {
+            if (!(minecraft.hitResult instanceof BlockHitResult hit) || !hit.getBlockPos().equals(attack.pos)
+                    || minecraft.level.getBlockState(attack.pos).isAir()
+                    || !PhysicsAssemblerBlock.isPhysicalAssembly(minecraft.level, attack.pos)) {
+                attack = null;
+            } else if (!attack.hold.started() && minecraft.gameMode != null
+                    && (!minecraft.player.isCreative() || minecraft.player.getMainHandItem().getItem().canAttackBlock(
+                            minecraft.level.getBlockState(attack.pos), minecraft.level, attack.pos, minecraft.player))
+                    && attack.hold.tick()) {
+                // Start vanilla mining only after the gesture is unambiguously a hold. Survival then uses block hardness.
+                if (!minecraft.player.isCreative()) {
+                    final var item = minecraft.player.getMainHandItem().getItem();
+                    if (!minecraft.player.getCooldowns().isOnCooldown(item)) {
+                        // Sable's startDestroyBlock mixin would otherwise punch again at the start of mining.
+                        minecraft.player.getCooldowns().addCooldown(item, 1);
+                    }
+                }
+                minecraft.gameMode.startDestroyBlock(attack.pos, hit.getDirection());
+            }
         }
         if (interaction == null) {
             return;
@@ -90,6 +112,9 @@ public final class AstroDockClient {
     }
 
     private static void onMouseButton(final InputEvent.MouseButton.Post event) {
+        if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT && event.getAction() == GLFW.GLFW_RELEASE) {
+            releaseAttack(Minecraft.getInstance());
+        }
         if (interaction != null && event.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT
                 && event.getAction() == GLFW.GLFW_RELEASE) {
             finish();
@@ -114,20 +139,33 @@ public final class AstroDockClient {
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null || minecraft.screen != null
                 || !(minecraft.hitResult instanceof BlockHitResult hit)
+                || minecraft.level.getBlockState(hit.getBlockPos()).isAir()
                 || !PhysicsAssemblerBlock.isPhysicalAssembly(minecraft.level, hit.getBlockPos())) {
             return;
         }
-        // Creative normally destroys a block immediately; sneak still permits explicit breaking.
-        if (minecraft.player.isCreative() && minecraft.player.isSecondaryUseActive()) {
-            return;
+        if (attack == null || !attack.pos.equals(hit.getBlockPos())) {
+            attack = new Attack(hit.getBlockPos().immutable());
         }
-        if (!attackHandled && minecraft.getConnection() != null) {
-            attackHandled = true;
-            PacketDistributor.sendToServer(new AssemblerPunchPayload(hit.getBlockPos().immutable()));
-        }
-        if (minecraft.player.isCreative()) {
+        // Do not let vanilla break (or Sable punch) until the gesture is classified.
+        if (minecraft.player.isCreative() || !attack.hold.started()) {
             event.setCanceled(true);
         }
+    }
+
+    private static void releaseAttack(final Minecraft minecraft) {
+        if (attack == null) {
+            return;
+        }
+        final Attack current = attack;
+        attack = null;
+        if (!current.hold.isShortClick() || minecraft.player == null || minecraft.level == null || minecraft.screen != null
+                || !(minecraft.hitResult instanceof BlockHitResult hit) || !hit.getBlockPos().equals(current.pos)
+                || minecraft.level.getBlockState(current.pos).isAir()
+                || !PhysicsAssemblerBlock.isPhysicalAssembly(minecraft.level, current.pos)
+                || minecraft.getConnection() == null) {
+            return;
+        }
+        PacketDistributor.sendToServer(new AssemblerPunchPayload(current.pos));
     }
 
     private static void finish() {
@@ -165,6 +203,15 @@ public final class AstroDockClient {
         graphics.fill(x + 4, handleY - 2, x + 10, handleY + 2, 0xFFEBEBEB);
         graphics.drawString(minecraft.font, Component.translatable("gui.astrodock.physics_assembler"), x + 18, y + 7, 0xFFFFFF, true);
         graphics.drawString(minecraft.font, Component.translatable("gui.astrodock.physics_assembler.hint"), x + 18, y + 21, 0xC8C8C8, true);
+    }
+
+    private static final class Attack {
+        private final BlockPos pos;
+        private final PhysicsAssemblerHold hold = new PhysicsAssemblerHold();
+
+        private Attack(final BlockPos pos) {
+            this.pos = pos;
+        }
     }
 
     private static final class Interaction {
