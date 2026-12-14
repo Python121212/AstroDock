@@ -32,7 +32,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build mod JAR
-        run: ./gradlew --no-daemon build
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon build 2>&1 | tee build.log
+
+      - name: Report build failure
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            {
+              echo '### Gradle build failure'
+              echo '```text'
+              tail -n 80 build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            details=$(tail -n 50 build.log | sed 's/%/%25/g; s/\r//g; s/$/%0A/' | tr -d '\n')
+            echo "::error::${details}"
+          fi
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
