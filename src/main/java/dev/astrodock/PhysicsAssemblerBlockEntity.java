@@ -1,5 +1,6 @@
 package dev.astrodock;
 
+import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -9,7 +10,9 @@ import dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertyH
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,9 +32,11 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
 
 public final class PhysicsAssemblerBlockEntity extends BlockEntity {
     private static final int MOVE_FLAG = 64;
+    private static final int MAX_RESTORE_BLOCKS = 4096;
 
     private UUID subLevelId;
     private BlockPos origin; // original target position (also the legacy 1.1 field)
@@ -50,6 +55,63 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
 
     public boolean tracks(final UUID id) {
         return this.paired && id.equals(this.subLevelId);
+    }
+
+    public Result split(final ServerLevel level, final BlockPos requested) {
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null) {
+            return Result.UNAVAILABLE;
+        }
+        final ServerSubLevel original = this.findSubLevel(container);
+        if (original == null || original.isRemoved()) {
+            return Result.MISSING;
+        }
+        final BlockPos center = original.getPlot().getCenterBlock();
+        final BlockState assemblerState = level.getBlockState(center);
+        if (!(assemblerState.getBlock() instanceof PhysicsAssemblerBlock)) {
+            return Result.MISSING;
+        }
+        final BlockPos target = center.relative(this.direction(assemblerState));
+        final BlockPos selected = requested.equals(center) ? target : requested.immutable();
+        if (selected.equals(center)) {
+            return Result.SPLIT_NOTHING;
+        }
+        final Snapshot snapshot = this.snapshot(level, selected);
+        if (snapshot == null) {
+            return Result.SPLIT_NOTHING;
+        }
+        if (Sable.HELPER.getContaining(level, selected) != original) {
+            return Result.SPLIT_NOTHING;
+        }
+        if (!isValidTarget(level, selected, snapshot.state())) {
+            return Result.INVALID_TARGET;
+        }
+        final List<BlockPos> blocks = List.of(selected);
+        final BoundingBox3i splitBounds = bounds(blocks).expand(1, 1, 1);
+        final ServerSubLevel split = SubLevelAssemblyHelper.assembleBlocks(level, selected, blocks, splitBounds);
+        final BlockPos splitCenter = split.getPlot().getCenterBlock();
+        if (split.isRemoved() || split.getSelfMassTracker().isInvalid()
+                || !level.getBlockState(splitCenter).equals(snapshot.state())) {
+            this.restoreSnapshot(level, selected, snapshot);
+            if (container.getSubLevel(split.getUniqueId()) == split) {
+                this.removeSubLevel(container, split);
+            }
+            return Result.SPLIT_FAILED;
+        }
+        if (selected.equals(target)) {
+            // The target now has its own physical body; an assembler break must not recover it.
+            this.origin = null;
+            this.setChanged();
+        }
+        final Vector3d outward = new Vector3d(selected.getX() - center.getX(), selected.getY() - center.getY(),
+                selected.getZ() - center.getZ());
+        if (outward.lengthSquared() > 0.0) {
+            final Vector3d hit = new Vector3d(splitCenter.getX() + 0.5, splitCenter.getY() + 0.5, splitCenter.getZ() + 0.5);
+            container.physicsSystem().getPipeline().applyImpulse(split, hit, outward.normalize().mul(0.5));
+        }
+        final Vec3 sound = split.logicalPose().transformPosition(Vec3.atCenterOf(splitCenter));
+        level.playSound(null, sound.x, sound.y, sound.z, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5F, 0.8F);
+        return Result.SUCCESS;
     }
 
     private Result assemble(final ServerLevel level) {
@@ -140,20 +202,17 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         final Direction direction = this.direction(assembler.state());
         final BlockPos targetSource = center.relative(direction);
         final Snapshot target = this.snapshot(level, targetSource);
-        if (this.hasExtras(level, subLevel, center, targetSource)) {
-            return Result.MULTIPLE_BLOCKS;
+        final boolean missingTarget = target == null && this.origin != null;
+        final List<Snapshot> snapshots = this.snapshots(level, subLevel, assembler, target);
+        if (snapshots == null) {
+            return Result.TOO_LARGE;
         }
         final Rotation rotation = this.rotationFor(subLevel);
-        if (rotation == null) {
-            return Result.NOT_ALIGNED;
-        }
-
         final BlockPos assemblerDestination = BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(center)));
-        final BlockPos targetDestination = assemblerDestination.relative(rotation.rotate(direction));
-        final List<Move> moves = new ArrayList<>(2);
-        moves.add(new Move(assembler, assemblerDestination));
-        if (target != null) {
-            moves.add(new Move(target, targetDestination));
+        final SubLevelAssemblyHelper.AssemblyTransform transform = transform(level, center, assemblerDestination, rotation);
+        final List<Move> moves = new ArrayList<>(snapshots.size());
+        for (final Snapshot snapshot : snapshots) {
+            moves.add(new Move(snapshot, transform.apply(snapshot.source())));
         }
         final Result result = this.restoreMoves(level, center, assemblerDestination, rotation, moves);
         if (result != Result.SUCCESS) {
@@ -166,29 +225,29 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         this.removeSubLevel(container, subLevel);
         final Vec3 sound = Vec3.atCenterOf(assemblerDestination);
         level.playSound(null, sound.x, sound.y, sound.z, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5F, 0.5F);
-        return target == null ? Result.MISSING : Result.SUCCESS;
+        return missingTarget ? Result.MISSING : Result.SUCCESS;
     }
 
     private Result disassembleLegacy(final ServerLevel level, final ServerSubLevelContainer container,
                                      final ServerSubLevel subLevel, final BlockPos center) {
         final Snapshot target = this.snapshot(level, center);
-        if (target == null) {
-            if (this.hasExtras(level, subLevel, center)) {
-                return Result.MULTIPLE_BLOCKS;
-            }
+        final List<Snapshot> snapshots = this.snapshots(level, subLevel, target);
+        if (snapshots == null) {
+            return Result.TOO_LARGE;
+        }
+        if (snapshots.isEmpty()) {
             this.removeSubLevel(container, subLevel);
             this.clearTracking(level, true);
             return Result.MISSING;
         }
-        if (this.hasExtras(level, subLevel, center)) {
-            return Result.MULTIPLE_BLOCKS;
-        }
         final Rotation rotation = this.rotationFor(subLevel);
-        if (rotation == null) {
-            return Result.NOT_ALIGNED;
-        }
         final BlockPos destination = BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(center)));
-        final Result result = this.restoreMoves(level, center, destination, rotation, List.of(new Move(target, destination)));
+        final SubLevelAssemblyHelper.AssemblyTransform transform = transform(level, center, destination, rotation);
+        final List<Move> moves = new ArrayList<>(snapshots.size());
+        for (final Snapshot snapshot : snapshots) {
+            moves.add(new Move(snapshot, transform.apply(snapshot.source())));
+        }
+        final Result result = this.restoreMoves(level, center, destination, rotation, moves);
         if (result == Result.SUCCESS) {
             this.removeSubLevel(container, subLevel);
             this.clearTracking(level, true);
@@ -231,8 +290,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
             return;
         }
 
-        final Rotation aligned = this.rotationFor(subLevel);
-        final Rotation rotation = aligned == null ? Rotation.NONE : aligned;
+        final Rotation rotation = this.rotationFor(subLevel);
         final BlockPos current = BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(targetSource)));
         Result result = this.restoreMoves(level, targetSource, current, rotation, List.of(new Move(target, current)));
         if (result == Result.BLOCKED && this.origin != null && !this.origin.equals(current)) {
@@ -259,14 +317,46 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
                 && PhysicsBlockPropertyHelper.getMass(level, pos, state) > 0.0;
     }
 
+    private List<Snapshot> snapshots(final ServerLevel level, final ServerSubLevel subLevel, final Snapshot... fallbacks) {
+        final BoundingBox3ic bounds = subLevel.getPlot().getBoundingBox();
+        if (bounds == null || bounds == BoundingBox3i.EMPTY) {
+            final List<Snapshot> known = new ArrayList<>();
+            for (final Snapshot fallback : fallbacks) {
+                if (fallback != null && known.stream().noneMatch(snapshot -> snapshot.source().equals(fallback.source()))) {
+                    known.add(fallback);
+                }
+            }
+            return known;
+        }
+        final long width = (long) bounds.maxX() - bounds.minX() + 1;
+        final long height = (long) bounds.maxY() - bounds.minY() + 1;
+        final long depth = (long) bounds.maxZ() - bounds.minZ() + 1;
+        if (width <= 0 || height <= 0 || depth <= 0 || width > MAX_RESTORE_BLOCKS || height > MAX_RESTORE_BLOCKS
+                || depth > MAX_RESTORE_BLOCKS || width * height * depth > MAX_RESTORE_BLOCKS) {
+            return null;
+        }
+        final List<Snapshot> snapshots = new ArrayList<>();
+        for (long x = bounds.minX(); x <= bounds.maxX(); x++) {
+            for (long y = bounds.minY(); y <= bounds.maxY(); y++) {
+                for (long z = bounds.minZ(); z <= bounds.maxZ(); z++) {
+                    final Snapshot snapshot = this.snapshot(level, new BlockPos((int) x, (int) y, (int) z));
+                    if (snapshot != null) {
+                        snapshots.add(snapshot);
+                    }
+                }
+            }
+        }
+        for (final Snapshot fallback : fallbacks) {
+            if (fallback != null && snapshots.stream().noneMatch(snapshot -> snapshot.source().equals(fallback.source()))) {
+                snapshots.add(fallback);
+            }
+        }
+        return snapshots;
+    }
+
     private boolean hasExtras(final ServerLevel level, final ServerSubLevel subLevel, final BlockPos... allowed) {
         final BoundingBox3ic bounds = subLevel.getPlot().getBoundingBox();
         if (bounds == null || bounds == BoundingBox3i.EMPTY) {
-            for (final BlockPos pos : allowed) {
-                if (!level.getBlockState(pos).isAir()) {
-                    return true;
-                }
-            }
             return false;
         }
         final long width = (long) bounds.maxX() - bounds.minX() + 1;
@@ -301,21 +391,15 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         if (moves.isEmpty()) {
             return Result.MISSING;
         }
+        final Set<BlockPos> destinations = new HashSet<>();
         for (final Move move : moves) {
-            if (!this.canRestore(level, move.destination())) {
+            if (!destinations.add(move.destination()) || !this.canRestore(level, move.destination())) {
                 return Result.BLOCKED;
             }
         }
         final List<BlockPos> sources = moves.stream().map(move -> move.snapshot().source()).toList();
         final BoundingBox3i sourceBounds = bounds(sources);
-        final int angle = PhysicsAssemblerGrid.assemblyAngle(switch (rotation) {
-            case CLOCKWISE_90 -> 1;
-            case CLOCKWISE_180 -> 2;
-            case COUNTERCLOCKWISE_90 -> 3;
-            default -> 0;
-        });
-        final SubLevelAssemblyHelper.AssemblyTransform transform = new SubLevelAssemblyHelper.AssemblyTransform(
-                anchorSource, anchorDestination, angle, rotation, level);
+        final SubLevelAssemblyHelper.AssemblyTransform transform = transform(level, anchorSource, anchorDestination, rotation);
         for (final Move move : moves) {
             if (!transform.apply(move.snapshot().source()).equals(move.destination())) {
                 return Result.NOT_ALIGNED;
@@ -379,15 +463,29 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         return actual.equals(expected);
     }
 
+    private static SubLevelAssemblyHelper.AssemblyTransform transform(final ServerLevel level, final BlockPos source,
+                                                                      final BlockPos destination, final Rotation rotation) {
+        final int angle = PhysicsAssemblerGrid.assemblyAngle(switch (rotation) {
+            case CLOCKWISE_90 -> 1;
+            case CLOCKWISE_180 -> 2;
+            case COUNTERCLOCKWISE_90 -> 3;
+            default -> 0;
+        });
+        return new SubLevelAssemblyHelper.AssemblyTransform(source, destination, angle, rotation, level);
+    }
+
     private Rotation rotationFor(final ServerSubLevel subLevel) {
         final Vec3 north = subLevel.logicalPose().transformNormal(new Vec3(0.0, 0.0, -1.0));
         final Vec3 up = subLevel.logicalPose().transformNormal(new Vec3(0.0, 1.0, 0.0));
-        return switch (PhysicsAssemblerGrid.quarterTurns(north.x, north.y, north.z, up.x, up.y, up.z)) {
-            case 0 -> Rotation.NONE;
+        int turns = PhysicsAssemblerGrid.quarterTurns(north.x, north.y, north.z, up.x, up.y, up.z);
+        if (turns < 0) {
+            turns = PhysicsAssemblerGrid.snapQuarterTurns(north.x, north.y, north.z, up.x, up.y, up.z);
+        }
+        return switch (turns) {
             case 1 -> Rotation.CLOCKWISE_90;
             case 2 -> Rotation.CLOCKWISE_180;
             case 3 -> Rotation.COUNTERCLOCKWISE_90;
-            default -> null;
+            default -> Rotation.NONE;
         };
     }
 
@@ -583,7 +681,10 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         MISSING("message.astrodock.physics_assembler.missing"),
         BLOCKED("message.astrodock.physics_assembler.blocked"),
         NOT_ALIGNED("message.astrodock.physics_assembler.not_aligned"),
-        MULTIPLE_BLOCKS("message.astrodock.physics_assembler.multiple_blocks");
+        MULTIPLE_BLOCKS("message.astrodock.physics_assembler.multiple_blocks"),
+        TOO_LARGE("message.astrodock.physics_assembler.too_large"),
+        SPLIT_NOTHING("message.astrodock.physics_assembler.split_nothing"),
+        SPLIT_FAILED("message.astrodock.physics_assembler.split_failed");
 
         private final String messageKey;
 

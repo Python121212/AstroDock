@@ -13,11 +13,13 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.joml.Vector3d;
 
-/** A creative-safe punch for the assembler's own physical pair. */
+/** A creative-safe punch for an assembler-managed body or a detached single block. */
 public record AssemblerPunchPayload(BlockPos pos) implements CustomPacketPayload {
     public static final Type<AssemblerPunchPayload> TYPE = new Type<>(AstroDock.id("assembler_punch"));
     public static final StreamCodec<RegistryFriendlyByteBuf, AssemblerPunchPayload> STREAM_CODEC = StreamCodec.of(
@@ -38,8 +40,12 @@ public record AssemblerPunchPayload(BlockPos pos) implements CustomPacketPayload
                 return;
             }
             final BlockPos center = subLevel.getPlot().getCenterBlock();
-            if (!(level.getBlockEntity(center) instanceof PhysicsAssemblerBlockEntity assembler)
-                    || !assembler.tracks(subLevel.getUniqueId())) {
+            if (level.getBlockState(center).getBlock() instanceof PhysicsAssemblerBlock) {
+                if (!(level.getBlockEntity(center) instanceof PhysicsAssemblerBlockEntity assembler)
+                        || !assembler.tracks(subLevel.getUniqueId())) {
+                    return;
+                }
+            } else if (!PhysicsAssemblerBlock.isSinglePhysicalBlock(level, subLevel) || !pos.equals(center)) {
                 return;
             }
             final Vec3 worldHit = subLevel.logicalPose().transformPosition(Vec3.atCenterOf(pos));
@@ -77,6 +83,10 @@ public record AssemblerPunchPayload(BlockPos pos) implements CustomPacketPayload
             force.mul(strength);
             final Vector3d hit = new Vector3d(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
             physics.getPipeline().applyImpulse(subLevel, hit, force);
+            final BlockState state = level.getBlockState(pos);
+            final var sound = state.getSoundType(level, pos, player);
+            level.playSound(null, worldHit.x, worldHit.y, worldHit.z, sound.getHitSound(), SoundSource.BLOCKS,
+                    sound.getVolume() * 0.6F, sound.getPitch() * 0.85F);
         });
     }
 
