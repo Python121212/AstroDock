@@ -1,0 +1,14 @@
+{
+  "block.astrodock.physics_assembler": "Physics Assembler",
+  "item.astrodock.physics_assembler": "Physics Assembler",
+  "itemGroup.astrodock": "AstroDock",
+  "gui.astrodock.physics_assembler": "Physics Assembler",
+  "gui.astrodock.physics_assembler.hint": "Drag up/down or scroll",
+  "message.astrodock.physics_assembler.no_target": "Place a block against the suction cup first.",
+  "message.astrodock.physics_assembler.invalid_target": "This block cannot be assembled.",
+  "message.astrodock.physics_assembler.unavailable": "Sable is not ready in this dimension.",
+  "message.astrodock.physics_assembler.missing": "The physical block is no longer available.",
+  "message.astrodock.physics_assembler.blocked": "The assembler and its target cannot return: a grid position is occupied.",
+  "message.astrodock.physics_assembler.not_aligned": "The physical assembly is not aligned to the grid yet.",
+  "message.astrodock.physics_assembler.multiple_blocks": "This assembler supports one target block. The extra blocks were not removed."
+}
