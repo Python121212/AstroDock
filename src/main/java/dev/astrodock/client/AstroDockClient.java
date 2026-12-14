@@ -1,5 +1,6 @@
 package dev.astrodock.client;
 
+import dev.astrodock.AssemblerPunchPayload;
 import dev.astrodock.AssemblerTogglePayload;
 import dev.astrodock.AstroDock;
 import dev.astrodock.PhysicsAssemblerBlock;
@@ -8,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -22,6 +23,7 @@ import org.lwjgl.glfw.GLFW;
 @Mod(value = AstroDock.MOD_ID, dist = Dist.CLIENT)
 public final class AstroDockClient {
     private static Interaction interaction;
+    private static boolean attackHandled;
 
     public AstroDockClient() {
         PhysicsAssemblerBlock.setClientInteraction(AstroDockClient::begin);
@@ -29,6 +31,7 @@ public final class AstroDockClient {
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onTick);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onMouseButton);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onScroll);
+        NeoForge.EVENT_BUS.addListener(AstroDockClient::onAttack);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::render);
     }
 
@@ -68,12 +71,15 @@ public final class AstroDockClient {
     }
 
     private static void onTick(final ClientTickEvent.Post event) {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || !minecraft.options.keyAttack.isDown()) {
+            attackHandled = false;
+        }
         if (interaction == null) {
             return;
         }
-        final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null || minecraft.screen != null
-                || minecraft.player.distanceToSqr(Vec3.atCenterOf(interaction.pos)) > 64.0) {
+                || minecraft.player.distanceToSqr(PhysicsAssemblerBlock.worldPosition(minecraft.level, interaction.pos)) > 64.0) {
             interaction = null;
             return;
         }
@@ -99,6 +105,29 @@ public final class AstroDockClient {
             interaction.moved = true;
         }
         event.setCanceled(true);
+    }
+
+    private static void onAttack(final InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isAttack()) {
+            return;
+        }
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null
+                || !(minecraft.hitResult instanceof BlockHitResult hit)
+                || !PhysicsAssemblerBlock.isPhysicalAssembly(minecraft.level, hit.getBlockPos())) {
+            return;
+        }
+        // Creative normally destroys a block immediately; sneak still permits explicit breaking.
+        if (minecraft.player.isCreative() && minecraft.player.isSecondaryUseActive()) {
+            return;
+        }
+        if (!attackHandled && minecraft.getConnection() != null) {
+            attackHandled = true;
+            PacketDistributor.sendToServer(new AssemblerPunchPayload(hit.getBlockPos().immutable()));
+        }
+        if (minecraft.player.isCreative()) {
+            event.setCanceled(true);
+        }
     }
 
     private static void finish() {

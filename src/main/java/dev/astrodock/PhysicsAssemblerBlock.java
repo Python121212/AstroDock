@@ -1,6 +1,8 @@
 package dev.astrodock;
 
 import com.mojang.serialization.MapCodec;
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,11 +25,14 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
     public static final MapCodec<PhysicsAssemblerBlock> CODEC = simpleCodec(PhysicsAssemblerBlock::new);
     /** The direction from the assembler to the suction cup and its target. */
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    /** The front of the upright body when the suction cup points up or down. */
+    public static final DirectionProperty ORIENTATION = DirectionProperty.create("orientation", Direction.Plane.HORIZONTAL);
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
 
     private static Consumer<BlockPos> clientInteraction = pos -> {};
@@ -36,6 +41,7 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
+                .setValue(ORIENTATION, Direction.NORTH)
                 .setValue(ACTIVE, false));
     }
 
@@ -47,6 +53,21 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
         return assembler.relative(state.getValue(FACING));
     }
 
+    public static Vec3 worldPosition(final Level level, final BlockPos pos) {
+        final Vec3 center = Vec3.atCenterOf(pos);
+        final SubLevel subLevel = Sable.HELPER.getContaining(level, pos);
+        return subLevel == null ? center : subLevel.logicalPose().transformPosition(center);
+    }
+
+    public static boolean isPhysicalAssembly(final Level level, final BlockPos pos) {
+        final SubLevel subLevel = Sable.HELPER.getContaining(level, pos);
+        if (subLevel == null || subLevel.isRemoved()) {
+            return false;
+        }
+        final BlockState state = level.getBlockState(subLevel.getPlot().getCenterBlock());
+        return state.getBlock() instanceof PhysicsAssemblerBlock && state.getValue(ACTIVE);
+    }
+
     @Override
     public MapCodec<? extends Block> codec() {
         return CODEC;
@@ -54,22 +75,29 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
 
     @Override
     protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, ACTIVE);
+        builder.add(FACING, ORIENTATION, ACTIVE);
     }
 
     @Override
     public BlockState getStateForPlacement(final BlockPlaceContext context) {
-        return this.defaultBlockState().setValue(FACING, context.getClickedFace().getOpposite());
+        final Direction facing = context.getClickedFace().getOpposite();
+        final Direction orientation = facing.getAxis().isVertical()
+                ? (context.getPlayer() == null ? Direction.NORTH : context.getPlayer().getDirection())
+                : facing;
+        return this.defaultBlockState().setValue(FACING, facing).setValue(ORIENTATION, orientation);
     }
 
     @Override
     public BlockState rotate(final BlockState state, final Rotation rotation) {
-        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)))
+                .setValue(ORIENTATION, rotation.rotate(state.getValue(ORIENTATION)));
     }
 
     @Override
     public BlockState mirror(final BlockState state, final Mirror mirror) {
-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+        final Direction reference = state.getValue(FACING).getAxis().isVertical()
+                ? state.getValue(ORIENTATION) : state.getValue(FACING);
+        return state.rotate(mirror.getRotation(reference));
     }
 
     @Override
@@ -102,7 +130,8 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
     @Override
     public void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState newState,
                          final boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel
+        // Sable passes true when moving a block between the world and a plot; this is not a player breaking it.
+        if (!movedByPiston && !state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel
                 && level.getBlockEntity(pos) instanceof PhysicsAssemblerBlockEntity assembler) {
             assembler.onAssemblerBroken(serverLevel);
         }

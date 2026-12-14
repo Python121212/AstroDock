@@ -8,6 +8,7 @@
   "message.astrodock.physics_assembler.invalid_target": "このブロックは物理化できません。",
   "message.astrodock.physics_assembler.unavailable": "このディメンションではSableが利用できません。",
   "message.astrodock.physics_assembler.missing": "物理化したブロックが見つかりません。",
-  "message.astrodock.physics_assembler.blocked": "戻す位置が塞がっているため、通常のブロックに戻せません。",
-  "message.astrodock.physics_assembler.multiple_blocks": "このアセンブラは1ブロックのみ対応しています。追加したブロックは削除していません。"
+  "message.astrodock.physics_assembler.blocked": "アセンブラか対象ブロックの戻す位置が塞がっているため、通常のブロックに戻せません。",
+  "message.astrodock.physics_assembler.not_aligned": "物理化した本体がグリッドに整列していません。",
+  "message.astrodock.physics_assembler.multiple_blocks": "このアセンブラは対象を1ブロックのみ扱います。追加したブロックは削除していません。"
 }

@@ -21,7 +21,9 @@ public record AssemblerTogglePayload(BlockPos pos, boolean assemble) implements 
             buffer -> new AssemblerTogglePayload(buffer.readBlockPos(), buffer.readBoolean()));
 
     public static void register(final RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, STREAM_CODEC, AssemblerTogglePayload::handle);
+        event.registrar("2")
+                .playToServer(TYPE, STREAM_CODEC, AssemblerTogglePayload::handle)
+                .playToServer(AssemblerPunchPayload.TYPE, AssemblerPunchPayload.STREAM_CODEC, AssemblerPunchPayload::handle);
     }
 
     private static void handle(final AssemblerTogglePayload payload, final IPayloadContext context) {
@@ -31,8 +33,9 @@ public record AssemblerTogglePayload(BlockPos pos, boolean assemble) implements 
             }
             final ServerLevel level = player.serverLevel();
             final BlockPos pos = payload.pos();
-            if (!level.isLoaded(pos) || !level.mayInteract(player, pos)
-                    || player.distanceToSqr(Vec3.atCenterOf(pos)) > 64.0) {
+            final Vec3 worldPos = PhysicsAssemblerBlock.worldPosition(level, pos);
+            if (!level.isLoaded(pos) || !level.mayInteract(player, BlockPos.containing(worldPos))
+                    || player.distanceToSqr(worldPos) > 64.0) {
                 return;
             }
             if (!(level.getBlockState(pos).getBlock() instanceof PhysicsAssemblerBlock)
