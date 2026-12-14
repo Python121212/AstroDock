@@ -80,11 +80,49 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
 
     @Override
     public BlockState getStateForPlacement(final BlockPlaceContext context) {
-        final Direction facing = context.getClickedFace().getOpposite();
+        // BlockPlaceContext returns the position where the assembler will actually be placed.
+        final BlockPos placement = context.getClickedPos();
+        final Vec3 look = placementLook(context, placement);
+        final PhysicsAssemblerPlacement.Face face = PhysicsAssemblerPlacement.facing(
+                face(context.getClickedFace()), look.x, look.y, look.z, candidate -> {
+                    final BlockPos pos = placement.relative(direction(candidate));
+                    return PhysicsAssemblerBlockEntity.isValidTarget(context.getLevel(), pos, context.getLevel().getBlockState(pos));
+                });
+        final Direction facing = direction(face);
         final Direction orientation = facing.getAxis().isVertical()
-                ? (context.getPlayer() == null ? Direction.NORTH : context.getPlayer().getDirection())
-                : facing;
+                ? (context.getPlayer() == null ? Direction.NORTH : context.getHorizontalDirection()) : facing;
         return this.defaultBlockState().setValue(FACING, facing).setValue(ORIENTATION, orientation);
+    }
+
+    private static Vec3 placementLook(final BlockPlaceContext context, final BlockPos placement) {
+        if (context.getPlayer() == null) {
+            return Vec3.ZERO;
+        }
+        final Vec3 look = context.getPlayer().getLookAngle();
+        final SubLevel subLevel = Sable.HELPER.getContaining(context.getLevel(), placement);
+        return subLevel == null ? look : subLevel.logicalPose().transformNormalInverse(look);
+    }
+
+    private static PhysicsAssemblerPlacement.Face face(final Direction direction) {
+        return switch (direction) {
+            case DOWN -> PhysicsAssemblerPlacement.Face.DOWN;
+            case UP -> PhysicsAssemblerPlacement.Face.UP;
+            case NORTH -> PhysicsAssemblerPlacement.Face.NORTH;
+            case EAST -> PhysicsAssemblerPlacement.Face.EAST;
+            case SOUTH -> PhysicsAssemblerPlacement.Face.SOUTH;
+            case WEST -> PhysicsAssemblerPlacement.Face.WEST;
+        };
+    }
+
+    private static Direction direction(final PhysicsAssemblerPlacement.Face face) {
+        return switch (face) {
+            case DOWN -> Direction.DOWN;
+            case UP -> Direction.UP;
+            case NORTH -> Direction.NORTH;
+            case EAST -> Direction.EAST;
+            case SOUTH -> Direction.SOUTH;
+            case WEST -> Direction.WEST;
+        };
     }
 
     @Override
