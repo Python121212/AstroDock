@@ -16,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -203,7 +204,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         }
         this.brokenScheduled = true;
         // The chunk is in the middle of removing this BE. Wait until that operation has completed.
-        level.getServer().tell(() -> this.restoreAfterBreak(level));
+        level.getServer().tell(new TickTask(level.getServer().getTickCount() + 1, () -> this.restoreAfterBreak(level)));
     }
 
     private void restoreAfterBreak(final ServerLevel level) {
