@@ -12,6 +12,6 @@ Java 21 が必要です。
 
 生成物: `build/libs/astrodock-1.0.0.jar`
 
-## GitHub Actions
+## GitHub Actions / Release
 
-`push`、Pull Request、または `workflow_dispatch` でビルドします。成功後、Actions の実行画面から `astrodock-neoforge-1.21.1` アーティファクトをダウンロードできます。
+`push`、Pull Request、または `workflow_dispatch` でビルドします。成功後、Actions の実行画面から `astrodock-neoforge-1.21.1` アーティファクトをダウンロードできます。GitHub Release を公開すると、ビルドした JAR をそのリリースへ自動添付します。
