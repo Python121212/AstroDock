@@ -6,6 +6,7 @@ import dev.ryanhcode.sable.sublevel.SubLevel;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -61,11 +62,32 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
 
     public static boolean isPhysicalAssembly(final Level level, final BlockPos pos) {
         final SubLevel subLevel = Sable.HELPER.getContaining(level, pos);
-        if (subLevel == null || subLevel.isRemoved()) {
-            return false;
-        }
+        return subLevel != null && !subLevel.isRemoved()
+                && (isAssemblerAssembly(level, subLevel) || isSinglePhysicalBlock(level, subLevel));
+    }
+
+    public static boolean isAssemblerAssembly(final Level level, final BlockPos pos) {
+        final SubLevel subLevel = Sable.HELPER.getContaining(level, pos);
+        return subLevel != null && !subLevel.isRemoved() && isAssemblerAssembly(level, subLevel);
+    }
+
+    private static boolean isAssemblerAssembly(final Level level, final SubLevel subLevel) {
         final BlockState state = level.getBlockState(subLevel.getPlot().getCenterBlock());
         return state.getBlock() instanceof PhysicsAssemblerBlock && state.getValue(ACTIVE);
+    }
+
+    public static boolean isSinglePhysicalBlock(final Level level, final SubLevel subLevel) {
+        final BlockPos center = subLevel.getPlot().getCenterBlock();
+        final BlockState state = level.getBlockState(center);
+        if (state.isAir() || state.getBlock() instanceof PhysicsAssemblerBlock) {
+            return false;
+        }
+        for (final Direction direction : Direction.values()) {
+            if (!level.getBlockState(center.relative(direction)).isAir()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -146,6 +168,9 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos,
                                                  final Player player, final BlockHitResult hit) {
+        if (this.splitOnSneak(state, level, pos, player)) {
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (level.isClientSide) {
             clientInteraction.accept(pos.immutable());
         }
@@ -156,6 +181,9 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
     protected ItemInteractionResult useItemOn(final ItemStack stack, final BlockState state, final Level level,
                                               final BlockPos pos, final Player player, final InteractionHand hand,
                                               final BlockHitResult hit) {
+        if (this.splitOnSneak(state, level, pos, player)) {
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (player.isSecondaryUseActive()) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -163,6 +191,20 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
             clientInteraction.accept(pos.immutable());
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private boolean splitOnSneak(final BlockState state, final Level level, final BlockPos pos, final Player player) {
+        if (!player.isSecondaryUseActive() || !state.getValue(ACTIVE)) {
+            return false;
+        }
+        if (level instanceof ServerLevel serverLevel
+                && level.getBlockEntity(pos) instanceof PhysicsAssemblerBlockEntity assembler) {
+            final PhysicsAssemblerBlockEntity.Result result = assembler.split(serverLevel, pos);
+            if (result.messageKey() != null) {
+                player.displayClientMessage(Component.translatable(result.messageKey()), true);
+            }
+        }
+        return true;
     }
 
     @Override

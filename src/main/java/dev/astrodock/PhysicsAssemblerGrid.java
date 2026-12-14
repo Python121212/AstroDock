@@ -31,6 +31,27 @@ public final class PhysicsAssemblerGrid {
         return -1;
     }
 
+    /** Snaps a freely rotated body to the nearest upright cardinal yaw. */
+    public static int snapQuarterTurns(final double northX, final double northY, final double northZ,
+                                        final double upX, final double upY, final double upZ) {
+        if (!Double.isFinite(northX) || !Double.isFinite(northY) || !Double.isFinite(northZ)
+                || !Double.isFinite(upX) || !Double.isFinite(upY) || !Double.isFinite(upZ)) {
+            return 0;
+        }
+        if (Math.hypot(northX, northZ) >= 0.15) {
+            return snapAngle(Math.atan2(northX, -northZ));
+        }
+        // If north points almost straight up/down, the local east axis still gives a usable yaw.
+        final double eastX = northY * upZ - northZ * upY;
+        final double eastZ = northX * upY - northY * upX;
+        return Math.hypot(eastX, eastZ) >= 0.15 ? snapAngle(Math.atan2(eastZ, eastX)) : 0;
+    }
+
+    private static int snapAngle(final double angle) {
+        final int turns = (int) Math.round(angle / (Math.PI / 2.0));
+        return (turns % 4 + 4) % 4;
+    }
+
     /** Sable's AssemblyTransform uses counter-clockwise increments. */
     public static int assemblyAngle(final int quarterTurns) {
         return (4 - quarterTurns) % 4;

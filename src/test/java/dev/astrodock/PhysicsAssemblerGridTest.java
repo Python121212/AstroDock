@@ -23,6 +23,17 @@ class PhysicsAssemblerGridTest {
     }
 
     @Test
+    void snapsDiagonalAndTippedBodiesToTheNearestCardinalYaw() {
+        assertEquals(0, PhysicsAssemblerGrid.snapQuarterTurns(0.6, 0, -0.8, 0, 1, 0));
+        assertEquals(1, PhysicsAssemblerGrid.snapQuarterTurns(0.8, 0, -0.6, 0, 1, 0));
+        assertEquals(2, PhysicsAssemblerGrid.snapQuarterTurns(0.1, 0, 0.99, 0, 1, 0));
+        assertEquals(3, PhysicsAssemblerGrid.snapQuarterTurns(-0.8, 0, -0.6, 0, 1, 0));
+        assertEquals(0, PhysicsAssemblerGrid.snapQuarterTurns(0, 1, 0, 0, 0, 1));
+        assertEquals(1, PhysicsAssemblerGrid.snapQuarterTurns(0, 1, 0, -1, 0, 0));
+        assertEquals(0, PhysicsAssemblerGrid.snapQuarterTurns(Double.NaN, 0, -1, 0, 1, 0));
+    }
+
+    @Test
     void convertsClockwiseToSableCounterClockwiseAngles() {
         assertEquals(0, PhysicsAssemblerGrid.assemblyAngle(0));
         assertEquals(3, PhysicsAssemblerGrid.assemblyAngle(1));

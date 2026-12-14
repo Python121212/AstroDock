@@ -21,9 +21,10 @@ public record AssemblerTogglePayload(BlockPos pos, boolean assemble) implements 
             buffer -> new AssemblerTogglePayload(buffer.readBlockPos(), buffer.readBoolean()));
 
     public static void register(final RegisterPayloadHandlersEvent event) {
-        event.registrar("2")
+        event.registrar("3")
                 .playToServer(TYPE, STREAM_CODEC, AssemblerTogglePayload::handle)
-                .playToServer(AssemblerPunchPayload.TYPE, AssemblerPunchPayload.STREAM_CODEC, AssemblerPunchPayload::handle);
+                .playToServer(AssemblerPunchPayload.TYPE, AssemblerPunchPayload.STREAM_CODEC, AssemblerPunchPayload::handle)
+                .playToServer(AssemblerSplitPayload.TYPE, AssemblerSplitPayload.STREAM_CODEC, AssemblerSplitPayload::handle);
     }
 
     private static void handle(final AssemblerTogglePayload payload, final IPayloadContext context) {

@@ -48,9 +48,10 @@ class PhysicsAssemblerModelTest {
             final JsonObject model = resource("models/block/physics_assembler" + suffix + ".json");
             final JsonArray elements = model.getAsJsonArray("elements");
             final JsonObject ring = elements.get(11).getAsJsonObject();
-            assertEquals(0, ring.getAsJsonArray("from").get(2).getAsInt());
-            assertEquals(1, ring.getAsJsonArray("to").get(2).getAsInt());
+            assertEquals(0.25, ring.getAsJsonArray("from").get(2).getAsDouble());
+            assertEquals(1.25, ring.getAsJsonArray("to").get(2).getAsDouble());
             assertEquals("#suction", ring.getAsJsonObject("faces").getAsJsonObject("north").get("texture").getAsString());
+            assertEquals("#metal", ring.getAsJsonObject("faces").getAsJsonObject("east").get("texture").getAsString());
             final JsonObject panel = elements.get(9).getAsJsonObject();
             assertEquals(13, panel.getAsJsonArray("from").get(2).getAsInt());
             assertEquals("#panel", panel.getAsJsonObject("faces").getAsJsonObject("south").get("texture").getAsString());
@@ -64,15 +65,100 @@ class PhysicsAssemblerModelTest {
                 final JsonObject model = resource("models/block/physics_assembler_" + direction + suffix + ".json");
                 final JsonArray elements = model.getAsJsonArray("elements");
                 final JsonObject base = elements.get(0).getAsJsonObject();
-                assertEquals(0, base.getAsJsonArray("from").get(1).getAsInt());
+                assertEquals(0.25, base.getAsJsonArray("from").get(1).getAsDouble());
                 assertEquals(3, base.getAsJsonArray("to").get(1).getAsInt());
                 final JsonObject ring = elements.get(11).getAsJsonObject();
-                assertEquals(direction.equals("down") ? 0 : 15, ring.getAsJsonArray("from").get(1).getAsInt());
-                assertEquals(direction.equals("down") ? 1 : 16, ring.getAsJsonArray("to").get(1).getAsInt());
+                assertEquals(direction.equals("down") ? 0.25 : 14.75, ring.getAsJsonArray("from").get(1).getAsDouble());
+                assertEquals(direction.equals("down") ? 1.25 : 15.75, ring.getAsJsonArray("to").get(1).getAsDouble());
                 assertEquals("#suction", ring.getAsJsonObject("faces").getAsJsonObject(direction).get("texture").getAsString());
+                assertEquals("#metal", ring.getAsJsonObject("faces").getAsJsonObject("east").get("texture").getAsString());
                 assertTrue(elements.get(12).getAsJsonObject().getAsJsonArray("from").get(1).getAsInt() >= 13);
             }
         }
+    }
+
+    @Test
+    void suctionTextureIsOnlyOnTheOutwardFace() {
+        for (final String suffix : new String[]{"", "_active"}) {
+            for (final String direction : new String[]{"north", "up", "down"}) {
+                final String model = direction.equals("north") ? "physics_assembler" : "physics_assembler_" + direction;
+                final JsonArray elements = resource("models/block/" + model + suffix + ".json").getAsJsonArray("elements");
+                final JsonObject faces = elements.get(11).getAsJsonObject().getAsJsonObject("faces");
+                for (final String face : new String[]{"north", "east", "south", "west", "up", "down"}) {
+                    if (faces.has(face)) {
+                        final String texture = faces.getAsJsonObject(face).get("texture").getAsString();
+                        assertEquals(face.equals(direction) ? "#suction" : "#metal", texture, model + suffix + ":" + face);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void modelElementsDoNotOverlapOrRenderDuplicateCoplanarFaces() {
+        for (final String name : new String[]{"physics_assembler", "physics_assembler_active", "physics_assembler_up",
+                "physics_assembler_up_active", "physics_assembler_down", "physics_assembler_down_active"}) {
+            final JsonArray elements = resource("models/block/" + name + ".json").getAsJsonArray("elements");
+            for (int i = 0; i < elements.size(); i++) {
+                final JsonObject first = elements.get(i).getAsJsonObject();
+                for (int j = i + 1; j < elements.size(); j++) {
+                    final JsonObject second = elements.get(j).getAsJsonObject();
+                    assertFalse(volumeOverlap(first, second), name + ": volume " + i + "/" + j);
+                    assertFalse(coplanarOverlap(first, second), name + ": face " + i + "/" + j);
+                }
+            }
+        }
+    }
+
+    private static boolean volumeOverlap(final JsonObject first, final JsonObject second) {
+        for (int axis = 0; axis < 3; axis++) {
+            if (Math.min(coord(first, "to", axis), coord(second, "to", axis))
+                    <= Math.max(coord(first, "from", axis), coord(second, "from", axis))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean coplanarOverlap(final JsonObject first, final JsonObject second) {
+        final JsonObject firstFaces = first.getAsJsonObject("faces");
+        final JsonObject secondFaces = second.getAsJsonObject("faces");
+        for (final String face : new String[]{"north", "east", "south", "west", "up", "down"}) {
+            if (!firstFaces.has(face)) {
+                continue;
+            }
+            final int axis = switch (face) { case "east", "west" -> 0; case "up", "down" -> 1; default -> 2; };
+            final boolean high = face.equals("east") || face.equals("south") || face.equals("up");
+            final double plane = coord(first, high ? "to" : "from", axis);
+            for (final String other : new String[]{"north", "east", "south", "west", "up", "down"}) {
+                if (!secondFaces.has(other)) {
+                    continue;
+                }
+                final int otherAxis = switch (other) { case "east", "west" -> 0; case "up", "down" -> 1; default -> 2; };
+                if (axis != otherAxis) {
+                    continue;
+                }
+                final boolean otherHigh = other.equals("east") || other.equals("south") || other.equals("up");
+                if (plane != coord(second, otherHigh ? "to" : "from", otherAxis)) {
+                    continue;
+                }
+                boolean overlap = true;
+                for (int a = 0; a < 3; a++) {
+                    if (a != axis && Math.min(coord(first, "to", a), coord(second, "to", a))
+                            <= Math.max(coord(first, "from", a), coord(second, "from", a))) {
+                        overlap = false;
+                    }
+                }
+                if (overlap) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static double coord(final JsonObject element, final String key, final int axis) {
+        return element.getAsJsonArray(key).get(axis).getAsDouble();
     }
 
     private static JsonObject resource(final String path) {
