@@ -83,7 +83,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         this.origin = target.immutable();
         container.addForceLoadTicket(subLevel, AstroDock.ASSEMBLER_TICKET, Unit.INSTANCE);
         this.setActive(level, true);
-        level.playSound(null, this.worldPosition, SoundEvents.LEVER_CLICK_ON, SoundSource.BLOCKS, 0.5F, 1.0F);
+        level.playSound(null, this.worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5F, 0.6F);
         return Result.SUCCESS;
     }
 
@@ -118,7 +118,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         final Result result = this.restoreAt(level, subLevel, destination, true);
         if (result == Result.SUCCESS) {
             this.clearTracking(level, true);
-            level.playSound(null, this.worldPosition, SoundEvents.LEVER_CLICK_OFF, SoundSource.BLOCKS, 0.5F, 1.0F);
+            level.playSound(null, this.worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5F, 0.5F);
         }
         return result;
     }
