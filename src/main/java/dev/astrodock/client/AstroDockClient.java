@@ -1,0 +1,158 @@
+package dev.astrodock.client;
+
+import dev.astrodock.AssemblerTogglePayload;
+import dev.astrodock.AstroDock;
+import dev.astrodock.PhysicsAssemblerBlock;
+import dev.astrodock.PhysicsAssemblerLever;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
+
+@Mod(value = AstroDock.MOD_ID, dist = Dist.CLIENT)
+public final class AstroDockClient {
+    private static Interaction interaction;
+
+    public AstroDockClient() {
+        PhysicsAssemblerBlock.setClientInteraction(AstroDockClient::begin);
+        NeoForge.EVENT_BUS.addListener(AstroDockClient::onFrame);
+        NeoForge.EVENT_BUS.addListener(AstroDockClient::onTick);
+        NeoForge.EVENT_BUS.addListener(AstroDockClient::onMouseButton);
+        NeoForge.EVENT_BUS.addListener(AstroDockClient::onScroll);
+        NeoForge.EVENT_BUS.addListener(AstroDockClient::render);
+    }
+
+    private static void begin(final BlockPos pos) {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null) {
+            return;
+        }
+        if (interaction != null && interaction.pos.equals(pos)) {
+            return;
+        }
+        final var state = minecraft.level.getBlockState(pos);
+        if (!(state.getBlock() instanceof PhysicsAssemblerBlock)) {
+            return;
+        }
+        final boolean active = state.getValue(PhysicsAssemblerBlock.ACTIVE);
+        interaction = new Interaction(pos.immutable(), active, minecraft.player.getXRot(), minecraft.player.getYRot());
+    }
+
+    private static void onFrame(final RenderFrameEvent.Pre event) {
+        if (interaction == null) {
+            return;
+        }
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) {
+            interaction = null;
+            return;
+        }
+        final double pitchDelta = minecraft.player.getXRot() - interaction.lockedPitch;
+        if (Math.abs(pitchDelta) > 0.1 && Math.abs(pitchDelta) < 45.0) {
+            interaction.position = PhysicsAssemblerLever.move(interaction.position,
+                    PhysicsAssemblerLever.fromPitch(pitchDelta));
+            interaction.moved = true;
+        }
+        minecraft.player.setXRot(interaction.lockedPitch);
+        minecraft.player.setYRot(interaction.lockedYaw);
+    }
+
+    private static void onTick(final ClientTickEvent.Post event) {
+        if (interaction == null) {
+            return;
+        }
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null
+                || minecraft.player.distanceToSqr(Vec3.atCenterOf(interaction.pos)) > 64.0) {
+            interaction = null;
+            return;
+        }
+        interaction.ticks++;
+        if (!minecraft.options.keyUse.isDown()) {
+            finish();
+        }
+    }
+
+    private static void onMouseButton(final InputEvent.MouseButton.Post event) {
+        if (interaction != null && event.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                && event.getAction() == GLFW.GLFW_RELEASE) {
+            finish();
+        }
+    }
+
+    private static void onScroll(final InputEvent.MouseScrollingEvent event) {
+        if (interaction == null) {
+            return;
+        }
+        if (event.getScrollDeltaY() != 0.0) {
+            interaction.position = PhysicsAssemblerLever.move(interaction.position, event.getScrollDeltaY() * 0.2);
+            interaction.moved = true;
+        }
+        event.setCanceled(true);
+    }
+
+    private static void finish() {
+        if (interaction == null) {
+            return;
+        }
+        final Interaction current = interaction;
+        interaction = null;
+        Boolean desired = PhysicsAssemblerLever.decision(current.position, current.initiallyActive);
+        if (desired == null && !current.moved && current.ticks <= 6) {
+            // A quick click is an accessible fallback; a long hold without movement does nothing.
+            desired = !current.initiallyActive;
+        }
+        if (desired != null && Minecraft.getInstance().getConnection() != null) {
+            PacketDistributor.sendToServer(new AssemblerTogglePayload(current.pos, desired));
+        }
+    }
+
+    private static void render(final RenderGuiEvent.Post event) {
+        if (interaction == null || (interaction.ticks < 4 && !interaction.moved)) {
+            return;
+        }
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.options.hideGui || minecraft.font == null) {
+            return;
+        }
+        final GuiGraphics graphics = event.getGuiGraphics();
+        final int x = graphics.guiWidth() / 2 + 24;
+        final int y = graphics.guiHeight() / 2 - 34;
+        graphics.fill(x, y, x + 14, y + 68, 0xC0121212);
+        graphics.fill(x + 6, y + 7, x + 8, y + 61, 0xFF707070);
+        final int handleY = y + 60 - (int) Math.round(interaction.position * 52.0);
+        final int color = interaction.position >= 0.5 ? 0xFF75D67B : 0xFFE1AE57;
+        graphics.fill(x + 2, handleY - 3, x + 12, handleY + 3, color);
+        graphics.fill(x + 4, handleY - 2, x + 10, handleY + 2, 0xFFEBEBEB);
+        graphics.drawString(minecraft.font, Component.translatable("gui.astrodock.physics_assembler"), x + 18, y + 7, 0xFFFFFF, true);
+        graphics.drawString(minecraft.font, Component.translatable("gui.astrodock.physics_assembler.hint"), x + 18, y + 21, 0xC8C8C8, true);
+    }
+
+    private static final class Interaction {
+        private final BlockPos pos;
+        private final boolean initiallyActive;
+        private final float lockedPitch;
+        private final float lockedYaw;
+        private double position;
+        private boolean moved;
+        private int ticks;
+
+        private Interaction(final BlockPos pos, final boolean initiallyActive, final float pitch, final float yaw) {
+            this.pos = pos;
+            this.initiallyActive = initiallyActive;
+            this.lockedPitch = pitch;
+            this.lockedYaw = yaw;
+            this.position = initiallyActive ? 1.0 : 0.0;
+        }
+    }
+}

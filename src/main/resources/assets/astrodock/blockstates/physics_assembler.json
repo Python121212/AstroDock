@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "active=false,facing=north": {
+      "model": "astrodock:block/physics_assembler"
+    },
+    "active=false,facing=east": {
+      "model": "astrodock:block/physics_assembler",
+      "y": 90
+    },
+    "active=false,facing=south": {
+      "model": "astrodock:block/physics_assembler",
+      "y": 180
+    },
+    "active=false,facing=west": {
+      "model": "astrodock:block/physics_assembler",
+      "y": 270
+    },
+    "active=false,facing=up": {
+      "model": "astrodock:block/physics_assembler",
+      "x": 270
+    },
+    "active=false,facing=down": {
+      "model": "astrodock:block/physics_assembler",
+      "x": 90
+    },
+    "active=true,facing=north": {
+      "model": "astrodock:block/physics_assembler_active"
+    },
+    "active=true,facing=east": {
+      "model": "astrodock:block/physics_assembler_active",
+      "y": 90
+    },
+    "active=true,facing=south": {
+      "model": "astrodock:block/physics_assembler_active",
+      "y": 180
+    },
+    "active=true,facing=west": {
+      "model": "astrodock:block/physics_assembler_active",
+      "y": 270
+    },
+    "active=true,facing=up": {
+      "model": "astrodock:block/physics_assembler_active",
+      "x": 270
+    },
+    "active=true,facing=down": {
+      "model": "astrodock:block/physics_assembler_active",
+      "x": 90
+    }
+  }
+}

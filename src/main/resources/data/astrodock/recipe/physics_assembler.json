@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " L ",
+    "IRI",
+    "ISI"
+  ],
+  "key": {
+    "L": { "item": "minecraft:lever" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "R": { "item": "minecraft:redstone" },
+    "S": { "item": "minecraft:slime_ball" }
+  },
+  "result": {
+    "count": 1,
+    "id": "astrodock:physics_assembler"
+  }
+}

@@ -1,13 +1,77 @@
 package dev.astrodock;
 
+import dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Unit;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** Minimal NeoForge mod entry point. */
 @Mod(AstroDock.MOD_ID)
 public final class AstroDock {
     public static final String MOD_ID = "astrodock";
 
-    public AstroDock() {
-        // The mod is intentionally empty; this class only proves the mod can load.
+    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, MOD_ID);
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, MOD_ID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
+    public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
+
+    public static final DeferredHolder<Block, PhysicsAssemblerBlock> PHYSICS_ASSEMBLER = BLOCKS.register(
+            "physics_assembler", () -> new PhysicsAssemblerBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0F, 6.0F)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()));
+
+    public static final DeferredHolder<Item, BlockItem> PHYSICS_ASSEMBLER_ITEM = ITEMS.register(
+            "physics_assembler", () -> new BlockItem(PHYSICS_ASSEMBLER.get(), new Item.Properties()));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_ENTITY =
+            BLOCK_ENTITY_TYPES.register("physics_assembler", () -> BlockEntityType.Builder.of(
+                    PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_TABS.register(
+            "astrodock", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.astrodock"))
+                    .icon(() -> new ItemStack(PHYSICS_ASSEMBLER_ITEM.get()))
+                    .displayItems((parameters, output) -> output.accept(PHYSICS_ASSEMBLER_ITEM.get()))
+                    .build());
+
+    public static final SubLevelLoadingTicketType<Unit> ASSEMBLER_TICKET =
+            SubLevelLoadingTicketType.create(id("physics_assembler"), Unit.CODEC);
+
+    public AstroDock(final IEventBus modBus) {
+        BLOCKS.register(modBus);
+        ITEMS.register(modBus);
+        BLOCK_ENTITY_TYPES.register(modBus);
+        CREATIVE_TABS.register(modBus);
+        modBus.addListener(this::addCreativeTabItems);
+        modBus.addListener(AssemblerTogglePayload::register);
+    }
+
+    public static ResourceLocation id(final String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    }
+
+    private void addCreativeTabItems(final BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
+            event.accept(PHYSICS_ASSEMBLER_ITEM.get());
+        }
     }
 }
