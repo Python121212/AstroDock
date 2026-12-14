@@ -43,6 +43,21 @@ class PhysicsAssemblerModelTest {
     }
 
     @Test
+    void horizontalSuctionFacesNorthWhileThePanelFacesSouth() {
+        for (final String suffix : new String[]{"", "_active"}) {
+            final JsonObject model = resource("models/block/physics_assembler" + suffix + ".json");
+            final JsonArray elements = model.getAsJsonArray("elements");
+            final JsonObject ring = elements.get(11).getAsJsonObject();
+            assertEquals(0, ring.getAsJsonArray("from").get(2).getAsInt());
+            assertEquals(1, ring.getAsJsonArray("to").get(2).getAsInt());
+            assertEquals("#suction", ring.getAsJsonObject("faces").getAsJsonObject("north").get("texture").getAsString());
+            final JsonObject panel = elements.get(9).getAsJsonObject();
+            assertEquals(13, panel.getAsJsonArray("from").get(2).getAsInt());
+            assertEquals("#panel", panel.getAsJsonObject("faces").getAsJsonObject("south").get("texture").getAsString());
+        }
+    }
+
+    @Test
     void verticalModelsMoveOnlyTheSuctionCupAndKeepTheBaseUpright() {
         for (final String suffix : new String[]{"", "_active"}) {
             for (final String direction : new String[]{"up", "down"}) {

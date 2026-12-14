@@ -21,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Unit;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -80,7 +81,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         if (targetState.isAir()) {
             return Result.NO_TARGET;
         }
-        if (!this.isValidTarget(level, target, targetState)) {
+        if (!isValidTarget(level, target, targetState)) {
             return Result.INVALID_TARGET;
         }
 
@@ -247,8 +248,9 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         }
     }
 
-    private boolean isValidTarget(final ServerLevel level, final BlockPos pos, final BlockState state) {
-        return !(state.getBlock() instanceof PhysicsAssemblerBlock)
+    static boolean isValidTarget(final BlockGetter level, final BlockPos pos, final BlockState state) {
+        return !state.isAir()
+                && !(state.getBlock() instanceof PhysicsAssemblerBlock)
                 && !(state.getBlock() instanceof LiquidBlock)
                 && !state.is(Blocks.BEDROCK)
                 && !state.is(Blocks.BARRIER)
