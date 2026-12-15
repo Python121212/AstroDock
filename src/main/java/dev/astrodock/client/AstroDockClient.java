@@ -29,6 +29,7 @@ public final class AstroDockClient {
     public AstroDockClient() {
         PhysicsAssemblerBlock.setClientInteraction(AstroDockClient::begin);
         dev.astrodock.SuperGlueItem.setClientState(SuperGlueClient::state);
+        dev.astrodock.IronFloatTestWater.setClientState(IronFloatTestWaterClient::state);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onFrame);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onTick);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onMouseButton);
@@ -76,6 +77,7 @@ public final class AstroDockClient {
     private static void onTick(final ClientTickEvent.Post event) {
         final Minecraft minecraft = Minecraft.getInstance();
         SuperGlueClient.tick(minecraft);
+        IronFloatTestWaterClient.tick(minecraft);
         if (minecraft.level == null) {
             PhysicsAssemblerBlock.clearManagedBodies();
         }

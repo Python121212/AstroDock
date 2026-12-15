@@ -59,6 +59,8 @@ class IronFloatTestResourcesTest {
         assertEquals("鉄の浮力テスト", japanese.get("item.astrodock.iron_float_test").getAsString());
         assertTrue(english.get("tooltip.astrodock.iron_float_test.use").getAsString().contains("35×35×10"));
         assertTrue(japanese.get("tooltip.astrodock.iron_float_test.small").getAsString().contains("5×5×3"));
+        assertTrue(english.get("tooltip.astrodock.iron_float_test.water").getAsString().contains("holes"));
+        assertTrue(japanese.get("tooltip.astrodock.iron_float_test.water").getAsString().contains("穴"));
         assertTrue(english.has("message.astrodock.iron_float_test.shallow"));
         assertTrue(japanese.has("message.astrodock.iron_float_test.spawned_large"));
         for (final String key : english.keySet()) {

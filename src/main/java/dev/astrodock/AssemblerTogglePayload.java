@@ -21,12 +21,13 @@ public record AssemblerTogglePayload(BlockPos pos, boolean assemble) implements 
             buffer -> new AssemblerTogglePayload(buffer.readBlockPos(), buffer.readBoolean()));
 
     public static void register(final RegisterPayloadHandlersEvent event) {
-        event.registrar("5")
+        event.registrar("6")
                 .playToServer(TYPE, STREAM_CODEC, AssemblerTogglePayload::handle)
                 .playToServer(AssemblerPunchPayload.TYPE, AssemblerPunchPayload.STREAM_CODEC, AssemblerPunchPayload::handle)
                 .playToServer(SuperGlueRemovePayload.TYPE, SuperGlueRemovePayload.STREAM_CODEC, SuperGlueRemovePayload::handle)
                 .playToClient(AssemblerBodiesPayload.TYPE, AssemblerBodiesPayload.STREAM_CODEC, AssemblerBodiesPayload::handle)
-                .playToClient(SuperGlueStatePayload.TYPE, SuperGlueStatePayload.STREAM_CODEC, SuperGlueStatePayload::handle);
+                .playToClient(SuperGlueStatePayload.TYPE, SuperGlueStatePayload.STREAM_CODEC, SuperGlueStatePayload::handle)
+                .playToClient(IronFloatTestWaterPayload.TYPE, IronFloatTestWaterPayload.STREAM_CODEC, IronFloatTestWaterPayload::handle);
     }
 
     private static void handle(final AssemblerTogglePayload payload, final IPayloadContext context) {

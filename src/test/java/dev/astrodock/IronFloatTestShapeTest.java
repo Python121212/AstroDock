@@ -142,6 +142,61 @@ class IronFloatTestShapeTest {
         assertTrue(large.large());
     }
 
+    @Test
+    void onlyTheHollowInteriorIsOccludedNotTheShellOrRoof() {
+        for (final IronFloatTestShape.Mode mode : new IronFloatTestShape.Mode[]{IronFloatTestShape.Mode.HOLLOW, IronFloatTestShape.Mode.LARGE_HOLLOW}) {
+            int interior = 0;
+            int shell = 0;
+            for (final IronFloatTestShape.Cell cell : IronFloatTestShape.footprint(mode)) {
+                final boolean in = IronFloatTestShape.isInterior(mode, cell.x(), cell.y(), cell.z());
+                final boolean wall = IronFloatTestShape.isShell(mode, cell.x(), cell.y(), cell.z());
+                assertFalse(in && wall);
+                if (in) interior++;
+                if (wall) shell++;
+            }
+            assertEquals(IronFloatTestShape.airVolume(mode), interior);
+            assertEquals(IronFloatTestShape.blockCount(mode), shell);
+            assertFalse(IronFloatTestShape.isInterior(mode, 0, 0, 0));
+            assertFalse(IronFloatTestShape.isInterior(mode, 0, mode.height(), 0));
+            assertFalse(IronFloatTestShape.isInterior(mode, mode.width() / 2, 1, 0));
+            assertFalse(IronFloatTestShape.isShell(mode, mode.width() / 2 + 1, 1, 0));
+        }
+        assertFalse(IronFloatTestShape.isInterior(IronFloatTestShape.Mode.SOLID, 0, 1, 0));
+    }
+
+    @Test
+    void wallFloorAndRimOpeningsSeedOnlyInsideTheHull() {
+        for (final IronFloatTestShape.Mode mode : new IronFloatTestShape.Mode[]{IronFloatTestShape.Mode.HOLLOW, IronFloatTestShape.Mode.LARGE_HOLLOW}) {
+            final int edge = mode.width() / 2;
+            assertEquals(new IronFloatTestShape.Cell(edge - 1, 1, 0), IronFloatTestShape.inlet(mode, edge, 1, 0));
+            assertEquals(new IronFloatTestShape.Cell(-edge + 1, 1, 0), IronFloatTestShape.inlet(mode, -edge, 1, 0));
+            assertEquals(new IronFloatTestShape.Cell(0, 1, 0), IronFloatTestShape.inlet(mode, 0, 0, 0));
+            assertEquals(new IronFloatTestShape.Cell(edge - 1, mode.height() - 1, edge - 1),
+                    IronFloatTestShape.inlet(mode, edge, mode.height(), edge));
+            for (final IronFloatTestShape.Cell cell : IronFloatTestShape.blocks(mode)) {
+                final IronFloatTestShape.Cell inlet = IronFloatTestShape.inlet(mode, cell.x(), cell.y(), cell.z());
+                assertTrue(IronFloatTestShape.isInterior(mode, inlet.x(), inlet.y(), inlet.z()));
+            }
+            assertEquals(null, IronFloatTestShape.inlet(mode, edge + 1, 1, 0));
+        }
+        assertEquals(null, IronFloatTestShape.inlet(IronFloatTestShape.Mode.SOLID, 0, 0, 0));
+    }
+
+    @Test
+    void waterModeIdsAndFloodingDistinguishHolesFromRimOverflow() {
+        assertEquals(IronFloatTestShape.Mode.HOLLOW, IronFloatTestShape.waterMode(IronFloatTestShape.waterModeId(IronFloatTestShape.Mode.HOLLOW)));
+        assertEquals(IronFloatTestShape.Mode.LARGE_HOLLOW, IronFloatTestShape.waterMode(IronFloatTestShape.waterModeId(IronFloatTestShape.Mode.LARGE_HOLLOW)));
+        assertEquals(-1, IronFloatTestShape.waterModeId(IronFloatTestShape.Mode.SOLID));
+        assertEquals(null, IronFloatTestShape.waterMode(-1));
+        assertFalse(IronFloatTestShape.flooded(false, false, false));
+        assertTrue(IronFloatTestShape.flooded(true, false, false));
+        assertTrue(IronFloatTestShape.flooded(false, true, false));
+        assertTrue(IronFloatTestShape.flooded(false, false, true));
+        assertFalse(IronFloatTestShape.connectedWater(false, false));
+        assertTrue(IronFloatTestShape.connectedWater(true, false));
+        assertTrue(IronFloatTestShape.connectedWater(false, true));
+    }
+
     private static List<PhysicsAssemblerCavity.Cavity> cavities(final IronFloatTestShape.Mode mode) {
         final int width = mode.width() + 2;
         final int height = mode.height() + 2;
