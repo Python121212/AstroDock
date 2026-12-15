@@ -12,6 +12,7 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.plot.heat.SubLevelHeatMapManager;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -50,6 +51,7 @@ public final class PhysicsAssemblerBodies {
                 observe(serverContainer);
             }
         });
+        SableEventPlatform.INSTANCE.onPhysicsTick(PhysicsAssemblerBodies::physicsTick);
     }
 
     private static Observer observe(final ServerSubLevelContainer container) {
@@ -133,16 +135,32 @@ public final class PhysicsAssemblerBodies {
             return;
         }
         final Vec3 position = parent.logicalPose().transformPosition(Vec3.atCenterOf(anchor));
+        observer.buoyancy.invalidate(parent);
         observer.splits.expect(position.x, position.y, position.z);
+    }
+
+    private static void physicsTick(final SubLevelPhysicsSystem physics, final double timeStep) {
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(physics.getLevel());
+        if (container == null) {
+            return;
+        }
+        final Observer observer = observe(container);
+        for (final ServerSubLevel subLevel : container.getAllSubLevels()) {
+            if (isManaged(container, subLevel)) {
+                observer.buoyancy.apply(physics, subLevel, timeStep);
+            }
+        }
     }
 
     private static final class Observer implements SubLevelObserver {
         private final ServerSubLevelContainer container;
+        private final PhysicsAssemblerBuoyancy buoyancy;
         private final PhysicsAssemblerSplitTracker splits = new PhysicsAssemblerSplitTracker();
         private final Map<UUID, Set<UUID>> notified = new HashMap<>();
 
         private Observer(final ServerSubLevelContainer container) {
             this.container = container;
+            this.buoyancy = new PhysicsAssemblerBuoyancy(container.getLevel());
         }
 
         @Override
@@ -192,6 +210,7 @@ public final class PhysicsAssemblerBodies {
         }
 
         private void forget(final ServerSubLevel subLevel) {
+            this.buoyancy.forget(subLevel);
             final Set<UUID> known = this.notified.remove(subLevel.getUniqueId());
             if (known == null) {
                 return;
