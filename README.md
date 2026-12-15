@@ -53,7 +53,7 @@ Java 21 が必要です。
 ./gradlew build
 ```
 
-生成物: `build/libs/astrodock-1.5.0.jar`
+生成物: `build/libs/astrodock-1.6.0.jar`
 
 通常のプレイでは、[Sable（NeoForge 1.21.1版）](https://modrinth.com/project/T9PomCSv) を `mods` フォルダーに入れてください。開発用の `runClient` / `runServer` では、SableのNeoForge版をランタイム依存として取得する設定です。
 
