@@ -7,7 +7,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 description='''
-Single-target or explicitly glued structure physics for Minecraft, powered by Sable. The assembler moves with its target; enclosed air adds water buoyancy. Includes a reusable square iron buoyancy test.
+Single-target or explicitly glued structure physics for Minecraft, powered by Sable. The assembler moves with its target; enclosed air adds water buoyancy. Includes reusable small and large square iron buoyancy tests.
 '''
 
 [[dependencies.${mod_id}]]

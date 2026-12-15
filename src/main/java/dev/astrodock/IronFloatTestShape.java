@@ -3,28 +3,71 @@ package dev.astrodock;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A compact square iron test body. Coordinates are relative to the center of the floor. */
+/** Square iron test bodies. Coordinates are relative to the center of the floor. */
 final class IronFloatTestShape {
     static final int WIDTH = 5;
     static final int DEPTH = 5;
     static final int HEIGHT = 3;
+    static final int LARGE_WIDTH = 35;
+    static final int LARGE_DEPTH = 35;
+    static final int LARGE_HEIGHT = 10;
+    static final int LARGE_INITIAL_DEPTH = 8;
+    static final int LARGE_MIN_WATER_DEPTH = 10;
+    private static final double IRON_MASS = 4.0;
 
     private IronFloatTestShape() {
     }
 
-    enum Mode { HOLLOW, SOLID }
+    enum Mode {
+        HOLLOW(WIDTH, DEPTH, HEIGHT, false, 1, 1),
+        SOLID(WIDTH, DEPTH, HEIGHT, true, 1, 1),
+        LARGE_HOLLOW(LARGE_WIDTH, LARGE_DEPTH, LARGE_HEIGHT, false, LARGE_INITIAL_DEPTH, LARGE_MIN_WATER_DEPTH);
+
+        private final int width;
+        private final int depth;
+        private final int height;
+        private final boolean solid;
+        private final int initialDepth;
+        private final int minimumWaterDepth;
+
+        Mode(final int width, final int depth, final int height, final boolean solid,
+             final int initialDepth, final int minimumWaterDepth) {
+            this.width = width;
+            this.depth = depth;
+            this.height = height;
+            this.solid = solid;
+            this.initialDepth = initialDepth;
+            this.minimumWaterDepth = minimumWaterDepth;
+        }
+
+        int width() { return this.width; }
+        int depth() { return this.depth; }
+        int height() { return this.height; }
+        boolean solid() { return this.solid; }
+        int initialDepth() { return this.initialDepth; }
+        int minimumWaterDepth() { return this.minimumWaterDepth; }
+        boolean large() { return this == LARGE_HOLLOW; }
+    }
 
     record Cell(int x, int y, int z) {
-        Cell rotate(final boolean longAxisZ) {
-            return longAxisZ ? new Cell(-this.z, this.y, this.x) : this;
+        Cell rotate(final boolean clockwise) {
+            return clockwise ? new Cell(-this.z, this.y, this.x) : this;
         }
     }
 
+    static Mode selection(final boolean small, final boolean solid) {
+        return solid ? Mode.SOLID : small ? Mode.HOLLOW : Mode.LARGE_HOLLOW;
+    }
+
     static List<Cell> footprint() {
+        return footprint(Mode.HOLLOW);
+    }
+
+    static List<Cell> footprint(final Mode mode) {
         final List<Cell> cells = new ArrayList<>();
-        for (int y = 0; y < HEIGHT; y++) {
-            for (int z = -DEPTH / 2; z <= DEPTH / 2; z++) {
-                for (int x = -WIDTH / 2; x <= WIDTH / 2; x++) {
+        for (int y = 0; y < mode.height(); y++) {
+            for (int z = -mode.depth() / 2; z <= mode.depth() / 2; z++) {
+                for (int x = -mode.width() / 2; x <= mode.width() / 2; x++) {
                     cells.add(new Cell(x, y, z));
                 }
             }
@@ -34,11 +77,31 @@ final class IronFloatTestShape {
 
     static List<Cell> blocks(final Mode mode) {
         final List<Cell> cells = new ArrayList<>();
-        for (final Cell cell : footprint()) {
-            if (mode == Mode.SOLID || cell.y == 0 || Math.abs(cell.x) == WIDTH / 2 || Math.abs(cell.z) == DEPTH / 2) {
-                cells.add(cell);
+        for (int y = 0; y < mode.height(); y++) {
+            for (int z = -mode.depth() / 2; z <= mode.depth() / 2; z++) {
+                for (int x = -mode.width() / 2; x <= mode.width() / 2; x++) {
+                    if (mode.solid() || y == 0 || Math.abs(x) == mode.width() / 2 || Math.abs(z) == mode.depth() / 2) {
+                        cells.add(new Cell(x, y, z));
+                    }
+                }
             }
         }
         return List.copyOf(cells);
+    }
+
+    static int blockCount(final Mode mode) {
+        if (mode.solid()) {
+            return mode.width() * mode.depth() * mode.height();
+        }
+        return mode.width() * mode.depth() + 2 * (mode.height() - 1) * (mode.width() + mode.depth() - 2);
+    }
+
+    static int airVolume(final Mode mode) {
+        return mode.solid() ? 0 : (mode.width() - 2) * (mode.depth() - 2) * (mode.height() - 1);
+    }
+
+    static double equilibriumDraft(final Mode mode) {
+        return blockCount(mode) * IRON_MASS
+                / (mode.width() * mode.depth() * PhysicsAssemblerBuoyancyPhysics.WATER_DENSITY);
     }
 }
