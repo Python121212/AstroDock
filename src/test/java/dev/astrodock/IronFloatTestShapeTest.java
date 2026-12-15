@@ -15,7 +15,7 @@ class IronFloatTestShapeTest {
     private static final PhysicsAssemblerCavity.Cell IRON = new PhysicsAssemblerCavity.Cell(true, PhysicsAssemblerCavity.ALL_FACES);
 
     @Test
-    void theDefaultHullIsSquareWithAFloorAndTwoWallLayers() {
+    void theSmallHullIsSquareWithAFloorAndTwoWallLayers() {
         final List<IronFloatTestShape.Cell> blocks = IronFloatTestShape.blocks(IronFloatTestShape.Mode.HOLLOW);
         assertEquals(57, blocks.size());
         assertEquals(25, blocks.stream().filter(cell -> cell.y() == 0).count());
@@ -34,6 +34,19 @@ class IronFloatTestShapeTest {
         assertEquals(new HashSet<>(IronFloatTestShape.footprint()), new HashSet<>(solid));
         assertTrue(solid.contains(new IronFloatTestShape.Cell(0, 1, 0)));
         assertTrue(solid.contains(new IronFloatTestShape.Cell(0, 2, 0)));
+    }
+
+    @Test
+    void largeIsTheDefaultButTheOriginalHullAndSolidControlRemainAvailable() {
+        assertEquals(IronFloatTestShape.Mode.LARGE_HOLLOW, IronFloatTestShape.selection(false, false));
+        assertEquals(IronFloatTestShape.Mode.HOLLOW, IronFloatTestShape.selection(true, false));
+        assertEquals(IronFloatTestShape.Mode.SOLID, IronFloatTestShape.selection(false, true));
+        assertEquals(IronFloatTestShape.Mode.SOLID, IronFloatTestShape.selection(true, true));
+        assertEquals(57, IronFloatTestShape.blockCount(IronFloatTestShape.Mode.HOLLOW));
+        assertEquals(75, IronFloatTestShape.blockCount(IronFloatTestShape.Mode.SOLID));
+        assertEquals(18, IronFloatTestShape.airVolume(IronFloatTestShape.Mode.HOLLOW));
+        assertEquals(0, IronFloatTestShape.airVolume(IronFloatTestShape.Mode.SOLID));
+        assertTrue(IronFloatTestShape.equilibriumDraft(IronFloatTestShape.Mode.HOLLOW) > 3.0);
     }
 
     @Test
@@ -74,16 +87,71 @@ class IronFloatTestShapeTest {
         assertTrue(PhysicsAssemblerBuoyancyPhysics.force(airVolume, hollowMass, 11.0) < hollowMass * 11.0);
     }
 
+    @Test
+    void largeHullHasAnIronFloorNineWallLayersAndNoRoof() {
+        final IronFloatTestShape.Mode large = IronFloatTestShape.Mode.LARGE_HOLLOW;
+        final List<IronFloatTestShape.Cell> blocks = IronFloatTestShape.blocks(large);
+        assertEquals(35, large.width());
+        assertEquals(35, large.depth());
+        assertEquals(10, large.height());
+        assertEquals(2449, blocks.size());
+        assertEquals(2449, IronFloatTestShape.blockCount(large));
+        assertEquals(1225, blocks.stream().filter(cell -> cell.y() == 0).count());
+        assertEquals(1224, blocks.stream().filter(cell -> cell.y() > 0).count());
+        assertEquals(12250, IronFloatTestShape.footprint(large).size());
+        assertEquals(9801, IronFloatTestShape.airVolume(large));
+        assertTrue(blocks.contains(new IronFloatTestShape.Cell(-17, 9, 17)));
+        assertTrue(blocks.contains(new IronFloatTestShape.Cell(17, 9, -17)));
+        assertFalse(blocks.contains(new IronFloatTestShape.Cell(0, 1, 0)));
+        assertFalse(blocks.contains(new IronFloatTestShape.Cell(0, 9, 0)));
+        assertEquals(blocks.size(), new HashSet<>(blocks).size());
+    }
+
+    @Test
+    void largeHullHasAConnectedDryInteriorAcrossChunkBoundaries() {
+        final List<IronFloatTestShape.Cell> blocks = IronFloatTestShape.blocks(IronFloatTestShape.Mode.LARGE_HOLLOW);
+        assertEquals(Set.of(-1, 0, 1), new HashSet<>(blocks.stream().map(cell -> Math.floorDiv(cell.x() + 8, 16)).toList()));
+        assertEquals(Set.of(-1, 0, 1), new HashSet<>(blocks.stream().map(cell -> Math.floorDiv(cell.z() + 8, 16)).toList()));
+        final List<PhysicsAssemblerCavity.Cavity> cavities = cavities(IronFloatTestShape.Mode.LARGE_HOLLOW);
+        assertEquals(1089, cavities.size());
+        assertEquals(9801, cavities.stream().mapToInt(cavity -> cavity.maxY() - cavity.minY() + 1).sum());
+        assertTrue(cavities.stream().allMatch(cavity -> !cavity.sealed() && cavity.rimY() == 11));
+    }
+
+    @Test
+    void largeHullCanFloatWithVanillaIronMassAndStillHasFreeboard() {
+        final IronFloatTestShape.Mode large = IronFloatTestShape.Mode.LARGE_HOLLOW;
+        final double mass = IronFloatTestShape.blockCount(large) * 4.0;
+        final double gravity = 11.0;
+        final double draft = IronFloatTestShape.equilibriumDraft(large);
+        assertEquals(9796.0, mass);
+        assertEquals(8.37753, draft, 0.00001);
+        assertTrue(draft > 8.0 && draft < 9.0);
+        assertTrue(large.height() - draft > 1.5);
+        assertEquals(8, large.initialDepth());
+        assertEquals(10, large.minimumWaterDepth());
+        assertEquals(0.0, PhysicsAssemblerBuoyancyPhysics.force(0.0, mass, gravity));
+        final double submergedBlocks = 1225 + 136 * (draft - 1);
+        final double submergedCavity = 1089 * (draft - 1);
+        assertEquals(mass * gravity, 10.5 * submergedBlocks
+                + PhysicsAssemblerBuoyancyPhysics.force(submergedCavity, mass, gravity), 0.01);
+        assertTrue(10.5 * IronFloatTestShape.blockCount(large)
+                + PhysicsAssemblerBuoyancyPhysics.force(IronFloatTestShape.airVolume(large), mass, gravity) > mass * gravity);
+        assertFalse(IronFloatTestShape.Mode.HOLLOW.large());
+        assertFalse(IronFloatTestShape.Mode.SOLID.large());
+        assertTrue(large.large());
+    }
+
     private static List<PhysicsAssemblerCavity.Cavity> cavities(final IronFloatTestShape.Mode mode) {
-        final int width = 7;
-        final int height = 5;
-        final int depth = 7;
+        final int width = mode.width() + 2;
+        final int height = mode.height() + 2;
+        final int depth = mode.depth() + 2;
         final PhysicsAssemblerCavity.Cell[] grid = new PhysicsAssemblerCavity.Cell[width * height * depth];
         Arrays.fill(grid, AIR);
         for (final IronFloatTestShape.Cell cell : IronFloatTestShape.blocks(mode)) {
-            final int x = cell.x() + 3;
+            final int x = cell.x() + mode.width() / 2 + 1;
             final int y = cell.y() + 1;
-            final int z = cell.z() + 3;
+            final int z = cell.z() + mode.depth() / 2 + 1;
             grid[(y * depth + z) * width + x] = IRON;
         }
         return PhysicsAssemblerCavity.find(width, height, depth, grid);

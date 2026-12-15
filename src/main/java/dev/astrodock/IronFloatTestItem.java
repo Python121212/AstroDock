@@ -11,6 +11,7 @@ import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -35,10 +37,12 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3dc;
 import org.slf4j.Logger;
 
-/** Reusable deployer for an iron hull and a solid control; it never duplicates vanilla iron. */
+/** Reusable deployer for iron hulls and a solid control; it never duplicates vanilla iron. */
 public final class IronFloatTestItem extends Item {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String SMALL_MODE_KEY = "astrodock_iron_float_small";
     private static final int COOLDOWN = 20;
+    private static final int MODE_COOLDOWN = 8;
 
     public IronFloatTestItem(final Properties properties) {
         super(properties.stacksTo(1));
@@ -48,8 +52,12 @@ public final class IronFloatTestItem extends Item {
     public void appendHoverText(final ItemStack stack, final TooltipContext context, final List<Component> tooltip,
                                 final TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.astrodock.iron_float_test.use").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.astrodock.iron_float_test.small").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.astrodock.iron_float_test.solid").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.astrodock.iron_float_test.physics").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable(smallMode(stack)
+                ? "tooltip.astrodock.iron_float_test.current_small" : "tooltip.astrodock.iron_float_test.current_large")
+                .withStyle(ChatFormatting.AQUA));
     }
 
     @Override
@@ -59,6 +67,16 @@ public final class IronFloatTestItem extends Item {
             return InteractionResultHolder.pass(stack);
         }
         final BlockHitResult hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.ANY);
+        if (hit.getType() == HitResult.Type.MISS && player.isSecondaryUseActive()) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                final boolean small = toggleSize(stack);
+                player.getCooldowns().addCooldown(this, MODE_COOLDOWN);
+                serverPlayer.getInventory().setChanged();
+                serverPlayer.containerMenu.broadcastChanges();
+                message(serverPlayer, small ? "mode_small" : "mode_large");
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        }
         if (hit.getType() != HitResult.Type.BLOCK || !isWater(level, hit.getBlockPos())) {
             if (player instanceof ServerPlayer serverPlayer) {
                 message(serverPlayer, "water");
@@ -77,22 +95,41 @@ public final class IronFloatTestItem extends Item {
             message(serverPlayer, "unavailable");
             return InteractionResultHolder.fail(stack);
         }
+        final IronFloatTestShape.Mode mode = IronFloatTestShape.selection(smallMode(stack), player.isSecondaryUseActive());
         final BlockPos surface = surface(serverLevel, hit.getBlockPos());
-        final BlockPos anchor = anchor(serverLevel, serverPlayer, surface);
-        if (anchor == null) {
-            message(serverPlayer, "blocked");
+        if (mode.large() && !hasWaterDepth(serverLevel, surface, mode)) {
+            message(serverPlayer, "shallow");
             return InteractionResultHolder.fail(stack);
         }
-        final IronFloatTestShape.Mode mode = player.isSecondaryUseActive()
-                ? IronFloatTestShape.Mode.SOLID : IronFloatTestShape.Mode.HOLLOW;
+        final BlockPos anchor = anchor(serverLevel, serverPlayer, surface, mode);
+        if (anchor == null) {
+            message(serverPlayer, mode.large() ? "blocked_large" : "blocked");
+            return InteractionResultHolder.fail(stack);
+        }
         if (!spawn(serverLevel, anchor, mode)) {
             message(serverPlayer, "unavailable");
             return InteractionResultHolder.fail(stack);
         }
         player.getCooldowns().addCooldown(this, COOLDOWN);
-        level.playSound(null, anchor, SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 0.65F, 0.8F);
-        message(serverPlayer, mode == IronFloatTestShape.Mode.HOLLOW ? "spawned_hollow" : "spawned_solid");
+        level.playSound(null, surface, SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 0.65F, 0.8F);
+        message(serverPlayer, mode.large() ? "spawned_large" : mode.solid() ? "spawned_solid" : "spawned_hollow");
         return InteractionResultHolder.sidedSuccess(stack, false);
+    }
+
+    private static boolean smallMode(final ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(SMALL_MODE_KEY);
+    }
+
+    private static boolean toggleSize(final ItemStack stack) {
+        final boolean nextSmall = !smallMode(stack);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            if (nextSmall) {
+                tag.putBoolean(SMALL_MODE_KEY, true);
+            } else {
+                tag.remove(SMALL_MODE_KEY);
+            }
+        });
+        return nextSmall;
     }
 
     private static BlockPos surface(final ServerLevel level, final BlockPos hit) {
@@ -107,47 +144,76 @@ public final class IronFloatTestItem extends Item {
         return pos;
     }
 
-    private static BlockPos anchor(final ServerLevel level, final ServerPlayer player, final BlockPos surface) {
+    private static BlockPos anchor(final ServerLevel level, final ServerPlayer player, final BlockPos surface,
+                                   final IronFloatTestShape.Mode mode) {
         if (Sable.HELPER.getContaining(level, surface) != null) {
             return null;
         }
+        if (mode.large()) {
+            final BlockPos candidate = surface.below(mode.initialDepth());
+            return isWaterFootprint(level, candidate, mode) && clear(level, player, candidate, mode) ? candidate : null;
+        }
         final BlockPos deeper = surface.below();
-        if (isWaterFootprint(level, deeper) && clear(level, player, deeper)) {
+        if (isWaterFootprint(level, deeper, mode) && clear(level, player, deeper, mode)) {
             return deeper;
         }
-        if (isWaterFootprint(level, surface) && clear(level, player, surface)) {
+        if (isWaterFootprint(level, surface, mode) && clear(level, player, surface, mode)) {
             return surface;
         }
         return null;
     }
 
-    private static boolean isWaterFootprint(final ServerLevel level, final BlockPos anchor) {
-        for (final IronFloatTestShape.Cell cell : IronFloatTestShape.footprint()) {
-            if (cell.y() == 0 && !isWater(level, position(anchor, cell))) {
-                return false;
+    private static boolean hasWaterDepth(final ServerLevel level, final BlockPos surface,
+                                         final IronFloatTestShape.Mode mode) {
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = 0; y < mode.minimumWaterDepth(); y++) {
+            for (int z = -mode.depth() / 2; z <= mode.depth() / 2; z++) {
+                for (int x = -mode.width() / 2; x <= mode.width() / 2; x++) {
+                    pos.set(surface.getX() + x, surface.getY() - y, surface.getZ() + z);
+                    if (!isWater(level, pos)) {
+                        return false;
+                    }
+                }
             }
         }
         return true;
     }
 
-    private static boolean clear(final ServerLevel level, final ServerPlayer player, final BlockPos anchor) {
+    private static boolean isWaterFootprint(final ServerLevel level, final BlockPos anchor,
+                                            final IronFloatTestShape.Mode mode) {
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = -mode.depth() / 2; z <= mode.depth() / 2; z++) {
+            for (int x = -mode.width() / 2; x <= mode.width() / 2; x++) {
+                pos.set(anchor.getX() + x, anchor.getY(), anchor.getZ() + z);
+                if (!isWater(level, pos)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean clear(final ServerLevel level, final ServerPlayer player, final BlockPos anchor,
+                                 final IronFloatTestShape.Mode mode) {
         final double x = anchor.getX();
         final double y = anchor.getY();
         final double z = anchor.getZ();
-        final double halfWidth = IronFloatTestShape.WIDTH / 2.0;
-        final double halfDepth = IronFloatTestShape.DEPTH / 2.0;
+        final double halfWidth = mode.width() / 2.0;
+        final double halfDepth = mode.depth() / 2.0;
         final BoundingBox3d bounds = new BoundingBox3d(x - halfWidth + 0.5, y, z - halfDepth + 0.5,
-                x + halfWidth + 0.5, y + IronFloatTestShape.HEIGHT, z + halfDepth + 0.5);
+                x + halfWidth + 0.5, y + mode.height() + 1, z + halfDepth + 0.5);
         for (final var ignored : Sable.HELPER.getAllIntersecting(level, bounds)) {
             return false;
         }
-        for (final IronFloatTestShape.Cell cell : IronFloatTestShape.footprint()) {
-            final BlockPos pos = position(anchor, cell);
-            if (!canOccupy(level, player, pos)) {
-                return false;
-            }
-            if (cell.y() == IronFloatTestShape.HEIGHT - 1 && !canOccupy(level, player, pos.above())) {
-                return false;
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int dy = 0; dy <= mode.height(); dy++) {
+            for (int dz = -mode.depth() / 2; dz <= mode.depth() / 2; dz++) {
+                for (int dx = -mode.width() / 2; dx <= mode.width() / 2; dx++) {
+                    pos.set(anchor.getX() + dx, anchor.getY() + dy, anchor.getZ() + dz);
+                    if (!canOccupy(level, player, pos)) {
+                        return false;
+                    }
+                }
             }
         }
         return true;
@@ -168,10 +234,6 @@ public final class IronFloatTestItem extends Item {
         return state.getBlock() instanceof LiquidBlock && state.getFluidState().is(FluidTags.WATER);
     }
 
-    private static BlockPos position(final BlockPos anchor, final IronFloatTestShape.Cell cell) {
-        return anchor.offset(cell.x(), cell.y(), cell.z());
-    }
-
     private static boolean spawn(final ServerLevel level, final BlockPos anchor, final IronFloatTestShape.Mode mode) {
         final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null) {
@@ -190,7 +252,7 @@ public final class IronFloatTestItem extends Item {
         try {
             final var plot = body.getPlot();
             final BlockPos center = plot.getCenterBlock();
-            if (center.getY() + IronFloatTestShape.HEIGHT - 1 >= level.getMaxBuildHeight()) {
+            if (center.getY() + mode.height() - 1 >= level.getMaxBuildHeight()) {
                 cleanup(container, body);
                 return false;
             }

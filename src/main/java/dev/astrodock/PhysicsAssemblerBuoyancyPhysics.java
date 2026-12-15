@@ -2,7 +2,7 @@ package dev.astrodock;
 
 /** Pure displacement and force rules shared by the runtime and tests. */
 final class PhysicsAssemblerBuoyancyPhysics {
-    private static final double WATER_DENSITY = 10.5 / 11.0;
+    static final double WATER_DENSITY = 10.5 / 11.0;
     private static final double MAX_CAVITY_ACCELERATION = 2.0;
     private static final double SAMPLE_VOLUME = 1.0 / 8.0;
     private static final double RIM_SAMPLE = 1.0 / 4.0;
