@@ -1,7 +1,6 @@
 package dev.astrodock.client;
 
 import dev.astrodock.AssemblerPunchPayload;
-import dev.astrodock.AssemblerSplitPayload;
 import dev.astrodock.AssemblerTogglePayload;
 import dev.astrodock.AstroDock;
 import dev.astrodock.PhysicsAssemblerBlock;
@@ -11,7 +10,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
@@ -27,7 +25,6 @@ import org.lwjgl.glfw.GLFW;
 public final class AstroDockClient {
     private static Interaction interaction;
     private static Attack attack;
-    private static boolean splitUseDown;
 
     public AstroDockClient() {
         PhysicsAssemblerBlock.setClientInteraction(AstroDockClient::begin);
@@ -36,7 +33,6 @@ public final class AstroDockClient {
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onMouseButton);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onScroll);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onAttack);
-        NeoForge.EVENT_BUS.addListener(AstroDockClient::onSplit);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::render);
     }
 
@@ -77,9 +73,11 @@ public final class AstroDockClient {
 
     private static void onTick(final ClientTickEvent.Post event) {
         final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) {
+            PhysicsAssemblerBlock.clearManagedBodies();
+        }
         if (minecraft.player == null || minecraft.level == null || minecraft.screen != null) {
             attack = null;
-            splitUseDown = false;
         } else if (!minecraft.options.keyAttack.isDown()) {
             releaseAttack(minecraft);
         } else if (attack != null) {
@@ -102,9 +100,6 @@ public final class AstroDockClient {
                 minecraft.gameMode.startDestroyBlock(attack.pos, hit.getDirection());
             }
         }
-        if (minecraft.player != null && !minecraft.options.keyUse.isDown()) {
-            splitUseDown = false;
-        }
         if (interaction == null) {
             return;
         }
@@ -123,11 +118,9 @@ public final class AstroDockClient {
         if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT && event.getAction() == GLFW.GLFW_RELEASE) {
             releaseAttack(Minecraft.getInstance());
         }
-        if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && event.getAction() == GLFW.GLFW_RELEASE) {
-            splitUseDown = false;
-            if (interaction != null) {
-                finish();
-            }
+        if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && event.getAction() == GLFW.GLFW_RELEASE
+                && interaction != null) {
+            finish();
         }
     }
 
@@ -159,33 +152,6 @@ public final class AstroDockClient {
         // Do not let vanilla break (or Sable punch) until the gesture is classified.
         if (minecraft.player.isCreative() || !attack.hold.started()) {
             event.setCanceled(true);
-        }
-    }
-
-    private static void onSplit(final InputEvent.InteractionKeyMappingTriggered event) {
-        if (!event.isUseItem() || event.getHand() != InteractionHand.MAIN_HAND) {
-            return;
-        }
-        final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.level == null || minecraft.screen != null
-                || !minecraft.player.isSecondaryUseActive()) {
-            return;
-        }
-        if (splitUseDown) {
-            event.setCanceled(true);
-            event.setSwingHand(false);
-            return;
-        }
-        if (!(minecraft.hitResult instanceof BlockHitResult hit) || minecraft.level.getBlockState(hit.getBlockPos()).isAir()
-                || !PhysicsAssemblerBlock.isAssemblerAssembly(minecraft.level, hit.getBlockPos())) {
-            return;
-        }
-        event.setCanceled(true);
-        event.setSwingHand(false);
-        interaction = null;
-        if (minecraft.getConnection() != null) {
-            splitUseDown = true;
-            PacketDistributor.sendToServer(new AssemblerSplitPayload(hit.getBlockPos().immutable()));
         }
     }
 
@@ -227,13 +193,6 @@ public final class AstroDockClient {
             return;
         }
         final GuiGraphics graphics = event.getGuiGraphics();
-        if (interaction == null && minecraft.player != null && minecraft.level != null
-                && minecraft.player.isSecondaryUseActive() && minecraft.hitResult instanceof BlockHitResult hit
-                && PhysicsAssemblerBlock.isAssemblerAssembly(minecraft.level, hit.getBlockPos())) {
-            graphics.drawString(minecraft.font, Component.translatable("gui.astrodock.physics_assembler.split_hint"),
-                    graphics.guiWidth() / 2 + 18, graphics.guiHeight() / 2 + 20, 0xFFFFFF, true);
-            return;
-        }
         if (interaction == null || (interaction.ticks < 4 && !interaction.moved)) {
             return;
         }

@@ -19,11 +19,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Unit;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -32,7 +30,6 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3d;
 
 public final class PhysicsAssemblerBlockEntity extends BlockEntity {
     private static final int MOVE_FLAG = 64;
@@ -43,75 +40,20 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
     private BlockPos assemblerOrigin;
     private Direction targetDirection;
     private boolean paired;
-    private boolean brokenScheduled;
 
     public PhysicsAssemblerBlockEntity(final BlockPos pos, final BlockState state) {
         super(AstroDock.PHYSICS_ASSEMBLER_ENTITY.get(), pos, state);
     }
 
     public Result toggle(final ServerLevel level, final boolean assemble) {
+        if (this.subLevelId == null) {
+            this.attachIfPossible(level);
+        }
         return assemble ? this.assemble(level) : this.disassemble(level);
     }
 
     public boolean tracks(final UUID id) {
-        return this.paired && id.equals(this.subLevelId);
-    }
-
-    public Result split(final ServerLevel level, final BlockPos requested) {
-        final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
-        if (container == null) {
-            return Result.UNAVAILABLE;
-        }
-        final ServerSubLevel original = this.findSubLevel(container);
-        if (original == null || original.isRemoved()) {
-            return Result.MISSING;
-        }
-        final BlockPos center = original.getPlot().getCenterBlock();
-        final BlockState assemblerState = level.getBlockState(center);
-        if (!(assemblerState.getBlock() instanceof PhysicsAssemblerBlock)) {
-            return Result.MISSING;
-        }
-        final BlockPos target = center.relative(this.direction(assemblerState));
-        final BlockPos selected = requested.equals(center) ? target : requested.immutable();
-        if (selected.equals(center)) {
-            return Result.SPLIT_NOTHING;
-        }
-        final Snapshot snapshot = this.snapshot(level, selected);
-        if (snapshot == null) {
-            return Result.SPLIT_NOTHING;
-        }
-        if (Sable.HELPER.getContaining(level, selected) != original) {
-            return Result.SPLIT_NOTHING;
-        }
-        if (!isValidTarget(level, selected, snapshot.state())) {
-            return Result.INVALID_TARGET;
-        }
-        final List<BlockPos> blocks = List.of(selected);
-        final BoundingBox3i splitBounds = bounds(blocks).expand(1, 1, 1);
-        final ServerSubLevel split = SubLevelAssemblyHelper.assembleBlocks(level, selected, blocks, splitBounds);
-        final BlockPos splitCenter = split.getPlot().getCenterBlock();
-        if (split.isRemoved() || split.getSelfMassTracker().isInvalid()
-                || !level.getBlockState(splitCenter).equals(snapshot.state())) {
-            this.restoreSnapshot(level, selected, snapshot);
-            if (container.getSubLevel(split.getUniqueId()) == split) {
-                this.removeSubLevel(container, split);
-            }
-            return Result.SPLIT_FAILED;
-        }
-        if (selected.equals(target)) {
-            // The target now has its own physical body; an assembler break must not recover it.
-            this.origin = null;
-            this.setChanged();
-        }
-        final Vector3d outward = new Vector3d(selected.getX() - center.getX(), selected.getY() - center.getY(),
-                selected.getZ() - center.getZ());
-        if (outward.lengthSquared() > 0.0) {
-            final Vector3d hit = new Vector3d(splitCenter.getX() + 0.5, splitCenter.getY() + 0.5, splitCenter.getZ() + 0.5);
-            container.physicsSystem().getPipeline().applyImpulse(split, hit, outward.normalize().mul(0.5));
-        }
-        final Vec3 sound = split.logicalPose().transformPosition(Vec3.atCenterOf(splitCenter));
-        level.playSound(null, sound.x, sound.y, sound.z, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5F, 0.8F);
-        return Result.SUCCESS;
+        return this.paired && id != null && id.equals(this.subLevelId);
     }
 
     private Result assemble(final ServerLevel level) {
@@ -166,7 +108,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         final PhysicsAssemblerBlockEntity moved = (PhysicsAssemblerBlockEntity) level.getBlockEntity(center);
         moved.track(subLevel.getUniqueId(), assemblerPos, target, direction);
         moved.setActive(level, true);
-        container.addForceLoadTicket(subLevel, AstroDock.ASSEMBLER_TICKET, Unit.INSTANCE);
+        PhysicsAssemblerBodies.markManaged(container, subLevel);
         level.playSound(null, assemblerPos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5F, 0.6F);
         return Result.SUCCESS;
     }
@@ -195,26 +137,28 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
             return this.disassembleLegacy(level, container, subLevel, center);
         }
 
-        final Snapshot assembler = this.snapshot(level, center);
-        if (assembler == null || !(assembler.state().getBlock() instanceof PhysicsAssemblerBlock)) {
+        final BlockPos anchor = this.worldPosition.immutable();
+        final Snapshot assembler = this.snapshot(level, anchor);
+        if (assembler == null || !(assembler.state().getBlock() instanceof PhysicsAssemblerBlock)
+                || Sable.HELPER.getContaining(level, anchor) != subLevel) {
             return Result.MISSING;
         }
         final Direction direction = this.direction(assembler.state());
-        final BlockPos targetSource = center.relative(direction);
-        final Snapshot target = this.snapshot(level, targetSource);
-        final boolean missingTarget = target == null && this.origin != null;
+        final BlockPos targetSource = anchor.relative(direction);
+        final Snapshot target = Sable.HELPER.getContaining(level, targetSource) == subLevel
+                ? this.snapshot(level, targetSource) : null;
         final List<Snapshot> snapshots = this.snapshots(level, subLevel, assembler, target);
         if (snapshots == null) {
             return Result.TOO_LARGE;
         }
         final Rotation rotation = this.rotationFor(subLevel);
-        final BlockPos assemblerDestination = BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(center)));
-        final SubLevelAssemblyHelper.AssemblyTransform transform = transform(level, center, assemblerDestination, rotation);
+        final BlockPos assemblerDestination = BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(anchor)));
+        final SubLevelAssemblyHelper.AssemblyTransform transform = transform(level, anchor, assemblerDestination, rotation);
         final List<Move> moves = new ArrayList<>(snapshots.size());
         for (final Snapshot snapshot : snapshots) {
             moves.add(new Move(snapshot, transform.apply(snapshot.source())));
         }
-        final Result result = this.restoreMoves(level, center, assemblerDestination, rotation, moves);
+        final Result result = this.restoreMoves(level, anchor, assemblerDestination, rotation, moves);
         if (result != Result.SUCCESS) {
             return result;
         }
@@ -225,7 +169,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         this.removeSubLevel(container, subLevel);
         final Vec3 sound = Vec3.atCenterOf(assemblerDestination);
         level.playSound(null, sound.x, sound.y, sound.z, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5F, 0.5F);
-        return missingTarget ? Result.MISSING : Result.SUCCESS;
+        return Result.SUCCESS;
     }
 
     private Result disassembleLegacy(final ServerLevel level, final ServerSubLevelContainer container,
@@ -257,53 +201,71 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         return result;
     }
 
-    /** Restore safely when the assembler is broken; never overwrite a different block. */
+    /** The assembler is optional after assembly; breaking it must never turn the remaining body back into blocks. */
     public void onAssemblerBroken(final ServerLevel level) {
-        if (this.subLevelId == null || this.brokenScheduled) {
-            return;
-        }
-        this.brokenScheduled = true;
-        // The chunk is in the middle of removing this BE. Wait until that operation has completed.
-        level.getServer().tell(new TickTask(level.getServer().getTickCount() + 1, () -> this.restoreAfterBreak(level)));
-    }
-
-    private void restoreAfterBreak(final ServerLevel level) {
         final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
-        if (container == null || this.subLevelId == null) {
+        if (container == null) {
             return;
         }
         final ServerSubLevel subLevel = this.findSubLevel(container);
-        if (subLevel == null) {
-            return;
+        if (subLevel != null) {
+            PhysicsAssemblerBodies.markManaged(container, subLevel);
+        } else if (Sable.HELPER.getContaining(level, this.worldPosition) instanceof ServerSubLevel containing
+                && PhysicsAssemblerBodies.isManaged(container, containing)) {
+            PhysicsAssemblerBodies.markManaged(container, containing);
         }
-        final BlockPos center = subLevel.getPlot().getCenterBlock();
-        final Direction direction = this.direction(this.getBlockState());
-        final BlockPos targetSource = this.paired ? center.relative(direction) : center;
-        final Snapshot target = this.snapshot(level, targetSource);
-        if (target == null) {
-            if (!this.hasExtras(level, subLevel, center, targetSource)) {
-                this.removeSubLevel(container, subLevel);
-            } else {
-                this.releaseTicket(container, subLevel);
-            }
-            this.clearTracking(level, false);
-            return;
-        }
+    }
 
-        final Rotation rotation = this.rotationFor(subLevel);
-        final BlockPos current = BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(targetSource)));
-        Result result = this.restoreMoves(level, targetSource, current, rotation, List.of(new Move(target, current)));
-        if (result == Result.BLOCKED && this.origin != null && !this.origin.equals(current)) {
-            result = this.restoreMoves(level, targetSource, this.origin, rotation, List.of(new Move(target, this.origin)));
+    /** A replacement placed against a managed physical block takes control of that body without requiring an extra ON. */
+    public void attachIfPossible(final ServerLevel level) {
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null || !(Sable.HELPER.getContaining(level, this.worldPosition) instanceof ServerSubLevel subLevel)
+                || subLevel.isRemoved()) {
+            return;
         }
-        if (result == Result.SUCCESS) {
-            if (!this.hasExtras(level, subLevel, center, targetSource)) {
-                this.removeSubLevel(container, subLevel);
-            } else {
-                this.releaseTicket(container, subLevel);
-            }
-            this.clearTracking(level, false);
+        if (this.tracks(subLevel.getUniqueId())) {
+            this.setActive(level, true);
+            return;
         }
+        final BlockState state = level.getBlockState(this.worldPosition);
+        if (!(state.getBlock() instanceof PhysicsAssemblerBlock)) {
+            return;
+        }
+        final Direction direction = state.getValue(PhysicsAssemblerBlock.FACING);
+        final BlockPos target = this.worldPosition.relative(direction);
+        if (!PhysicsAssemblerAttachment.canAttach(PhysicsAssemblerBodies.isManaged(container, subLevel),
+                Sable.HELPER.getContaining(level, target) == subLevel, isValidTarget(level, target, level.getBlockState(target)))) {
+            return;
+        }
+        final BlockPos assemblerWorld = BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(this.worldPosition)));
+        final BlockPos targetWorld = BlockPos.containing(subLevel.logicalPose().transformPosition(Vec3.atCenterOf(target)));
+        this.track(subLevel.getUniqueId(), assemblerWorld, targetWorld, direction);
+        this.setActive(level, true);
+        PhysicsAssemblerBodies.markManaged(container, subLevel);
+    }
+
+    /** Retargets an active assembler when Sable moves it to a newly allocated split body. */
+    public void retargetAfterMove(final ServerLevel level, final ServerSubLevel subLevel) {
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null || subLevel.isRemoved()) {
+            return;
+        }
+        final BlockState state = level.getBlockState(this.worldPosition);
+        if (!(state.getBlock() instanceof PhysicsAssemblerBlock) || (!state.getValue(PhysicsAssemblerBlock.ACTIVE)
+                && this.subLevelId == null)) {
+            return;
+        }
+        final Direction direction = state.getValue(PhysicsAssemblerBlock.FACING);
+        final BlockPos target = this.worldPosition.relative(direction);
+        if (Sable.HELPER.getContaining(level, target) != subLevel
+                || !isValidTarget(level, target, level.getBlockState(target))) {
+            this.origin = null;
+        }
+        this.subLevelId = subLevel.getUniqueId();
+        this.targetDirection = direction;
+        this.paired = true;
+        this.setActive(level, true);
+        PhysicsAssemblerBodies.markManaged(container, subLevel);
     }
 
     static boolean isValidTarget(final BlockGetter level, final BlockPos pos, final BlockState state) {
@@ -352,38 +314,6 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
             }
         }
         return snapshots;
-    }
-
-    private boolean hasExtras(final ServerLevel level, final ServerSubLevel subLevel, final BlockPos... allowed) {
-        final BoundingBox3ic bounds = subLevel.getPlot().getBoundingBox();
-        if (bounds == null || bounds == BoundingBox3i.EMPTY) {
-            return false;
-        }
-        final long width = (long) bounds.maxX() - bounds.minX() + 1;
-        final long height = (long) bounds.maxY() - bounds.minY() + 1;
-        final long depth = (long) bounds.maxZ() - bounds.minZ() + 1;
-        if (width <= 0 || height <= 0 || depth <= 0 || width > 64 || height > 64 || depth > 64
-                || width * height * depth > 64) {
-            return true;
-        }
-        for (long x = bounds.minX(); x <= bounds.maxX(); x++) {
-            for (long y = bounds.minY(); y <= bounds.maxY(); y++) {
-                for (long z = bounds.minZ(); z <= bounds.maxZ(); z++) {
-                    final BlockPos pos = new BlockPos((int) x, (int) y, (int) z);
-                    boolean known = false;
-                    for (final BlockPos source : allowed) {
-                        if (pos.equals(source)) {
-                            known = true;
-                            break;
-                        }
-                    }
-                    if (!known && !level.getBlockState(pos).isAir()) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
     }
 
     private Result restoreMoves(final ServerLevel level, final BlockPos anchorSource, final BlockPos anchorDestination,
@@ -583,12 +513,11 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         this.origin = target.immutable();
         this.targetDirection = direction;
         this.paired = true;
-        this.brokenScheduled = false;
         this.setChanged();
     }
 
     private void releaseTicket(final ServerSubLevelContainer container, final ServerSubLevel subLevel) {
-        container.removeForceLoadTicket(subLevel, AstroDock.ASSEMBLER_TICKET, Unit.INSTANCE);
+        PhysicsAssemblerBodies.release(container, subLevel);
     }
 
     private void removeSubLevel(final ServerSubLevelContainer container, final ServerSubLevel subLevel) {
@@ -682,9 +611,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         BLOCKED("message.astrodock.physics_assembler.blocked"),
         NOT_ALIGNED("message.astrodock.physics_assembler.not_aligned"),
         MULTIPLE_BLOCKS("message.astrodock.physics_assembler.multiple_blocks"),
-        TOO_LARGE("message.astrodock.physics_assembler.too_large"),
-        SPLIT_NOTHING("message.astrodock.physics_assembler.split_nothing"),
-        SPLIT_FAILED("message.astrodock.physics_assembler.split_failed");
+        TOO_LARGE("message.astrodock.physics_assembler.too_large");
 
         private final String messageKey;
 
