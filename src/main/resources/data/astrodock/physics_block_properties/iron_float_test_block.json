@@ -1,0 +1,8 @@
+{
+  "selector": "astrodock:iron_float_test_block",
+  "priority": 1100,
+  "properties": {
+    "sable:mass": 4.0,
+    "sable:volume": 1.0
+  }
+}

@@ -25,5 +25,15 @@
   "message.astrodock.super_glue.too_large": "接着範囲は3150ブロック以内にしてください。",
   "message.astrodock.super_glue.no_blocks": "この範囲には接着できるブロックがありません。",
   "message.astrodock.super_glue.different_body": "同じワールドまたは同じ物理体の中で2点を選んでください。",
-  "message.astrodock.super_glue.missing": "1点目がなくなりました。もう一度選択してください。"
+  "message.astrodock.super_glue.missing": "1点目がなくなりました。もう一度選択してください。",
+  "item.astrodock.iron_float_test": "鉄の浮力テスト",
+  "block.astrodock.iron_float_test_block": "鉄の浮力テスト用ブロック",
+  "tooltip.astrodock.iron_float_test.use": "水面を右クリックで四角い鉄の船体（5×5×3）を出す。繰り返し使えます。",
+  "tooltip.astrodock.iron_float_test.solid": "スニーク＋右クリックで中身も鉄の比較用テスト体。破壊しても鉄はドロップしません。",
+  "tooltip.astrodock.iron_float_test.physics": "バニラの鉄と同じ重さ。強制浮上はなく、小さい箱は沈むことがあります。",
+  "message.astrodock.iron_float_test.water": "水面を右クリックして鉄のテスト体を出してください。",
+  "message.astrodock.iron_float_test.blocked": "5×5の水面とその上の空間を空けてください。",
+  "message.astrodock.iron_float_test.unavailable": "このディメンションではSableがテスト体を作れません。",
+  "message.astrodock.iron_float_test.spawned_hollow": "中空の鉄製テスト体を出しました。",
+  "message.astrodock.iron_float_test.spawned_solid": "中身も鉄の比較用テスト体を出しました。"
 }
