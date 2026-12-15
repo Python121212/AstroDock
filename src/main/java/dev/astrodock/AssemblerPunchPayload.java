@@ -40,13 +40,12 @@ public record AssemblerPunchPayload(BlockPos pos) implements CustomPacketPayload
                 return;
             }
             final BlockPos center = subLevel.getPlot().getCenterBlock();
-            if (level.getBlockState(center).getBlock() instanceof PhysicsAssemblerBlock) {
-                if (!(level.getBlockEntity(center) instanceof PhysicsAssemblerBlockEntity assembler)
-                        || !assembler.tracks(subLevel.getUniqueId())) {
+            if (!PhysicsAssemblerBodies.isManaged(container, subLevel)) {
+                final boolean hitAssembler = level.getBlockEntity(pos) instanceof PhysicsAssemblerBlockEntity assembler
+                        && assembler.tracks(subLevel.getUniqueId());
+                if (!hitAssembler && (!PhysicsAssemblerBlock.isSinglePhysicalBlock(level, subLevel) || !pos.equals(center))) {
                     return;
                 }
-            } else if (!PhysicsAssemblerBlock.isSinglePhysicalBlock(level, subLevel) || !pos.equals(center)) {
-                return;
             }
             final Vec3 worldHit = subLevel.logicalPose().transformPosition(Vec3.atCenterOf(pos));
             if (player.distanceToSqr(worldHit) > 64.0 || !level.getWorldBorder().isWithinBounds(BlockPos.containing(worldHit))

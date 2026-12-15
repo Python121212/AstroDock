@@ -63,6 +63,7 @@ public final class AstroDock {
         CREATIVE_TABS.register(modBus);
         modBus.addListener(this::addCreativeTabItems);
         modBus.addListener(AssemblerTogglePayload::register);
+        PhysicsAssemblerBodies.register();
     }
 
     public static ResourceLocation id(final String path) {

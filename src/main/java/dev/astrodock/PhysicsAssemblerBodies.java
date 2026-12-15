@@ -1,0 +1,207 @@
+package dev.astrodock;
+
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.SableConfig;
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelObserver;
+import dev.ryanhcode.sable.api.sublevel.ticket.SubLevelTicketInfo;
+import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
+import dev.ryanhcode.sable.platform.SableEventPlatform;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.plot.heat.SubLevelHeatMapManager;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Unit;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** Keeps assembler-created bodies physical, including fragments created by Sable. */
+public final class PhysicsAssemblerBodies {
+    private static final String MANAGED = "astrodock_managed";
+    private static final Map<ServerSubLevelContainer, WeakReference<Observer>> OBSERVED = new WeakHashMap<>();
+    private static boolean registered;
+
+    private PhysicsAssemblerBodies() {
+    }
+
+    public static void register() {
+        if (registered) {
+            return;
+        }
+        registered = true;
+        SubLevelHeatMapManager.addSplitListener(PhysicsAssemblerBodies::beforeSplit);
+        SableEventPlatform.INSTANCE.onSubLevelContainerReady((level, container) -> {
+            if (container instanceof ServerSubLevelContainer serverContainer) {
+                observe(serverContainer);
+            }
+        });
+    }
+
+    private static Observer observe(final ServerSubLevelContainer container) {
+        Observer observer = observer(container);
+        if (observer == null) {
+            observer = new Observer(container);
+            OBSERVED.put(container, new WeakReference<>(observer));
+            container.addObserver(observer);
+        }
+        return observer;
+    }
+
+    private static Observer observer(final ServerSubLevelContainer container) {
+        final WeakReference<Observer> reference = OBSERVED.get(container);
+        return reference == null ? null : reference.get();
+    }
+
+    public static void markManaged(final ServerSubLevelContainer container, final ServerSubLevel subLevel) {
+        if (subLevel == null || subLevel.isRemoved()) {
+            return;
+        }
+        final Observer observer = observe(container);
+        container.addForceLoadTicket(subLevel, AstroDock.ASSEMBLER_TICKET, Unit.INSTANCE);
+        CompoundTag data = subLevel.getUserDataTag();
+        if (data == null) {
+            data = new CompoundTag();
+        }
+        if (!data.getBoolean(MANAGED)) {
+            data.putBoolean(MANAGED, true);
+            subLevel.setUserDataTag(data);
+        }
+        observer.sync(subLevel);
+    }
+
+    public static void release(final ServerSubLevelContainer container, final ServerSubLevel subLevel) {
+        if (subLevel == null) {
+            return;
+        }
+        container.removeForceLoadTicket(subLevel, AstroDock.ASSEMBLER_TICKET, Unit.INSTANCE);
+        final CompoundTag data = subLevel.getUserDataTag();
+        if (data != null && data.getBoolean(MANAGED)) {
+            data.remove(MANAGED);
+            subLevel.setUserDataTag(data);
+        }
+        final Observer observer = observer(container);
+        if (observer != null) {
+            observer.forget(subLevel);
+        }
+    }
+
+    public static boolean isManaged(final ServerSubLevelContainer container, final ServerSubLevel subLevel) {
+        if (subLevel == null || subLevel.isRemoved()) {
+            return false;
+        }
+        final CompoundTag data = subLevel.getUserDataTag();
+        if (data != null && data.getBoolean(MANAGED)) {
+            return true;
+        }
+        final SubLevelTicketInfo info = container.getAllTickets().get(subLevel.getUniqueId());
+        if (info != null && info.tickets().stream().anyMatch(ticket -> ticket.type().name().equals(AstroDock.ASSEMBLER_TICKET.name()))) {
+            return true;
+        }
+        final BlockPos center = subLevel.getPlot().getCenterBlock();
+        return subLevel.getLevel().getBlockEntity(center) instanceof PhysicsAssemblerBlockEntity assembler
+                && assembler.tracks(subLevel.getUniqueId());
+    }
+
+    private static void beforeSplit(final Level level, final BoundingBox3ic bounds, final Collection<BlockPos> blocks) {
+        if (!(level instanceof ServerLevel serverLevel) || blocks.isEmpty()) {
+            return;
+        }
+        final BlockPos anchor = blocks.iterator().next();
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(serverLevel);
+        if (container == null) {
+            return;
+        }
+        final Observer observer = observe(container);
+        observer.splits.clear();
+        if (!(Sable.HELPER.getContaining(serverLevel, anchor) instanceof ServerSubLevel parent)
+                || !isManaged(container, parent)) {
+            return;
+        }
+        final Vec3 position = parent.logicalPose().transformPosition(Vec3.atCenterOf(anchor));
+        observer.splits.expect(position.x, position.y, position.z);
+    }
+
+    private static final class Observer implements SubLevelObserver {
+        private final ServerSubLevelContainer container;
+        private final PhysicsAssemblerSplitTracker splits = new PhysicsAssemblerSplitTracker();
+        private final Map<UUID, Set<UUID>> notified = new HashMap<>();
+
+        private Observer(final ServerSubLevelContainer container) {
+            this.container = container;
+        }
+
+        @Override
+        public void onSubLevelAdded(final SubLevel subLevel) {
+            if (!(subLevel instanceof ServerSubLevel child)) {
+                return;
+            }
+            final var position = child.logicalPose().position();
+            if (this.splits.matches(position.x(), position.y(), position.z())) {
+                markManaged(this.container, child);
+            }
+        }
+
+        @Override
+        public void onSubLevelRemoved(final SubLevel subLevel, final SubLevelRemovalReason reason) {
+            if (subLevel instanceof ServerSubLevel serverSubLevel) {
+                this.forget(serverSubLevel);
+            }
+        }
+
+        @Override
+        public void tick(final SubLevelContainer subLevels) {
+            // Sable normally ticks heatmaps itself. Honor AstroDock's splitting even when its global option is off.
+            final boolean tickHeatmaps = !SableConfig.SUB_LEVEL_SPLITTING.getAsBoolean();
+            for (final ServerSubLevel subLevel : new ArrayList<>(this.container.getAllSubLevels())) {
+                if (isManaged(this.container, subLevel)) {
+                    markManaged(this.container, subLevel);
+                    if (tickHeatmaps && !subLevel.isRemoved()) {
+                        subLevel.getHeatMapManager().tick();
+                    }
+                }
+            }
+            this.splits.clear();
+        }
+
+        private void sync(final ServerSubLevel subLevel) {
+            final Set<UUID> known = this.notified.computeIfAbsent(subLevel.getUniqueId(), ignored -> new HashSet<>());
+            known.retainAll(subLevel.getTrackingPlayers());
+            for (final UUID playerId : subLevel.getTrackingPlayers()) {
+                if (!known.contains(playerId)) {
+                    if (this.container.getLevel().getPlayerByUUID(playerId) instanceof ServerPlayer player) {
+                        PacketDistributor.sendToPlayer(player, new AssemblerBodiesPayload(subLevel.getUniqueId(), true));
+                        known.add(playerId);
+                    }
+                }
+            }
+        }
+
+        private void forget(final ServerSubLevel subLevel) {
+            final Set<UUID> known = this.notified.remove(subLevel.getUniqueId());
+            if (known == null) {
+                return;
+            }
+            known.addAll(subLevel.getTrackingPlayers());
+            for (final UUID playerId : known) {
+                if (this.container.getLevel().getPlayerByUUID(playerId) instanceof ServerPlayer player) {
+                    PacketDistributor.sendToPlayer(player, new AssemblerBodiesPayload(subLevel.getUniqueId(), false));
+                }
+            }
+        }
+    }
+}

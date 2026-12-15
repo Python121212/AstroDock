@@ -2,11 +2,18 @@ package dev.astrodock;
 
 import com.mojang.serialization.MapCodec;
 import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.block.BlockSubLevelAssemblyListener;
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -28,7 +35,7 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
+public final class PhysicsAssemblerBlock extends Block implements EntityBlock, BlockSubLevelAssemblyListener {
     public static final MapCodec<PhysicsAssemblerBlock> CODEC = simpleCodec(PhysicsAssemblerBlock::new);
     /** The direction from the assembler to the suction cup and its target. */
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
@@ -37,6 +44,7 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
 
     private static Consumer<BlockPos> clientInteraction = pos -> {};
+    private static final Set<UUID> CLIENT_MANAGED = ConcurrentHashMap.newKeySet();
 
     public PhysicsAssemblerBlock(final Properties properties) {
         super(properties);
@@ -60,20 +68,47 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
         return subLevel == null ? center : subLevel.logicalPose().transformPosition(center);
     }
 
+    public static void setManagedBody(final UUID id, final boolean managed) {
+        if (managed) {
+            CLIENT_MANAGED.add(id);
+        } else {
+            CLIENT_MANAGED.remove(id);
+        }
+    }
+
+    public static void clearManagedBodies() {
+        CLIENT_MANAGED.clear();
+    }
+
     public static boolean isPhysicalAssembly(final Level level, final BlockPos pos) {
         final SubLevel subLevel = Sable.HELPER.getContaining(level, pos);
-        return subLevel != null && !subLevel.isRemoved()
-                && (isAssemblerAssembly(level, subLevel) || isSinglePhysicalBlock(level, subLevel));
+        if (subLevel == null || subLevel.isRemoved()) {
+            return false;
+        }
+        if (level.isClientSide && CLIENT_MANAGED.contains(subLevel.getUniqueId())) {
+            return true;
+        }
+        if (level instanceof ServerLevel serverLevel && subLevel instanceof ServerSubLevel serverSubLevel) {
+            final ServerSubLevelContainer container = SubLevelContainer.getContainer(serverLevel);
+            if (container != null && PhysicsAssemblerBodies.isManaged(container, serverSubLevel)) {
+                return true;
+            }
+        }
+        return isAssemblerAssembly(level, subLevel, pos) || isSinglePhysicalBlock(level, subLevel);
     }
 
     public static boolean isAssemblerAssembly(final Level level, final BlockPos pos) {
         final SubLevel subLevel = Sable.HELPER.getContaining(level, pos);
-        return subLevel != null && !subLevel.isRemoved() && isAssemblerAssembly(level, subLevel);
+        return subLevel != null && !subLevel.isRemoved() && isAssemblerAssembly(level, subLevel, pos);
     }
 
-    private static boolean isAssemblerAssembly(final Level level, final SubLevel subLevel) {
-        final BlockState state = level.getBlockState(subLevel.getPlot().getCenterBlock());
-        return state.getBlock() instanceof PhysicsAssemblerBlock && state.getValue(ACTIVE);
+    public static boolean isAssemblerAssembly(final Level level, final SubLevel subLevel, final BlockPos pos) {
+        final BlockState hit = level.getBlockState(pos);
+        if (hit.getBlock() instanceof PhysicsAssemblerBlock && hit.getValue(ACTIVE)) {
+            return true;
+        }
+        final BlockState center = level.getBlockState(subLevel.getPlot().getCenterBlock());
+        return center.getBlock() instanceof PhysicsAssemblerBlock && center.getValue(ACTIVE);
     }
 
     public static boolean isSinglePhysicalBlock(final Level level, final SubLevel subLevel) {
@@ -168,8 +203,8 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos,
                                                  final Player player, final BlockHitResult hit) {
-        if (this.splitOnSneak(state, level, pos, player)) {
-            return InteractionResult.sidedSuccess(level.isClientSide);
+        if (player.isSecondaryUseActive()) {
+            return InteractionResult.PASS;
         }
         if (level.isClientSide) {
             clientInteraction.accept(pos.immutable());
@@ -181,9 +216,6 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
     protected ItemInteractionResult useItemOn(final ItemStack stack, final BlockState state, final Level level,
                                               final BlockPos pos, final Player player, final InteractionHand hand,
                                               final BlockHitResult hit) {
-        if (this.splitOnSneak(state, level, pos, player)) {
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
-        }
         if (player.isSecondaryUseActive()) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -193,18 +225,35 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock {
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    private boolean splitOnSneak(final BlockState state, final Level level, final BlockPos pos, final Player player) {
-        if (!player.isSecondaryUseActive() || !state.getValue(ACTIVE)) {
-            return false;
+    @Override
+    public void onPlace(final BlockState state, final Level level, final BlockPos pos, final BlockState oldState,
+                        final boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (!movedByPiston && !oldState.is(this) && level instanceof ServerLevel serverLevel) {
+            final BlockPos placed = pos.immutable();
+            serverLevel.getServer().tell(new TickTask(serverLevel.getServer().getTickCount() + 1, () -> {
+                if (serverLevel.getBlockEntity(placed) instanceof PhysicsAssemblerBlockEntity assembler) {
+                    assembler.attachIfPossible(serverLevel);
+                }
+            }));
         }
-        if (level instanceof ServerLevel serverLevel
-                && level.getBlockEntity(pos) instanceof PhysicsAssemblerBlockEntity assembler) {
-            final PhysicsAssemblerBlockEntity.Result result = assembler.split(serverLevel, pos);
-            if (result.messageKey() != null) {
-                player.displayClientMessage(Component.translatable(result.messageKey()), true);
-            }
+    }
+
+    @Override
+    public void afterMove(final ServerLevel originLevel, final ServerLevel resultingLevel, final BlockState newState,
+                          final BlockPos oldPos, final BlockPos newPos) {
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(originLevel);
+        if (container == null || !(Sable.HELPER.getContaining(originLevel, oldPos) instanceof ServerSubLevel oldBody)
+                || !(Sable.HELPER.getContaining(resultingLevel, newPos) instanceof ServerSubLevel newBody)) {
+            return;
         }
-        return true;
+        final boolean tracked = originLevel.getBlockEntity(oldPos) instanceof PhysicsAssemblerBlockEntity assembler
+                && assembler.tracks(oldBody.getUniqueId());
+        if (PhysicsAssemblerAttachment.canRetarget(PhysicsAssemblerBodies.isManaged(container, oldBody), oldBody != newBody,
+                newState.getValue(ACTIVE) || tracked)
+                && resultingLevel.getBlockEntity(newPos) instanceof PhysicsAssemblerBlockEntity assembler) {
+            assembler.retargetAfterMove(resultingLevel, newBody);
+        }
     }
 
     @Override
