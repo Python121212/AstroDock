@@ -28,12 +28,14 @@ public final class AstroDockClient {
 
     public AstroDockClient() {
         PhysicsAssemblerBlock.setClientInteraction(AstroDockClient::begin);
+        dev.astrodock.SuperGlueItem.setClientState(SuperGlueClient::state);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onFrame);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onTick);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onMouseButton);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onScroll);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onAttack);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::render);
+        NeoForge.EVENT_BUS.addListener(SuperGlueClient::render);
     }
 
     private static void begin(final BlockPos pos) {
@@ -73,6 +75,7 @@ public final class AstroDockClient {
 
     private static void onTick(final ClientTickEvent.Post event) {
         final Minecraft minecraft = Minecraft.getInstance();
+        SuperGlueClient.tick(minecraft);
         if (minecraft.level == null) {
             PhysicsAssemblerBlock.clearManagedBodies();
         }
@@ -83,6 +86,7 @@ public final class AstroDockClient {
         } else if (attack != null) {
             if (!(minecraft.hitResult instanceof BlockHitResult hit) || !hit.getBlockPos().equals(attack.pos)
                     || minecraft.level.getBlockState(attack.pos).isAir()
+                    || SuperGlueClient.handlesAttack(minecraft, attack.pos)
                     || !PhysicsAssemblerBlock.isPhysicalAssembly(minecraft.level, attack.pos)) {
                 attack = null;
             } else if (!attack.hold.started() && minecraft.gameMode != null
@@ -116,6 +120,7 @@ public final class AstroDockClient {
 
     private static void onMouseButton(final InputEvent.MouseButton.Post event) {
         if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT && event.getAction() == GLFW.GLFW_RELEASE) {
+            SuperGlueClient.releaseAttack();
             releaseAttack(Minecraft.getInstance());
         }
         if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && event.getAction() == GLFW.GLFW_RELEASE
@@ -142,8 +147,15 @@ public final class AstroDockClient {
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null || minecraft.screen != null
                 || !(minecraft.hitResult instanceof BlockHitResult hit)
-                || minecraft.level.getBlockState(hit.getBlockPos()).isAir()
-                || !PhysicsAssemblerBlock.isPhysicalAssembly(minecraft.level, hit.getBlockPos())) {
+                || minecraft.level.getBlockState(hit.getBlockPos()).isAir()) {
+            return;
+        }
+        if (SuperGlueClient.handlesAttack(minecraft, hit.getBlockPos())) {
+            SuperGlueClient.attack(minecraft, hit.getBlockPos());
+            event.setCanceled(true);
+            return;
+        }
+        if (!PhysicsAssemblerBlock.isPhysicalAssembly(minecraft.level, hit.getBlockPos())) {
             return;
         }
         if (attack == null || !attack.pos.equals(hit.getBlockPos())) {
@@ -164,6 +176,7 @@ public final class AstroDockClient {
         if (!current.hold.isShortClick() || minecraft.player == null || minecraft.level == null || minecraft.screen != null
                 || !(minecraft.hitResult instanceof BlockHitResult hit) || !hit.getBlockPos().equals(current.pos)
                 || minecraft.level.getBlockState(current.pos).isAir()
+                || SuperGlueClient.handlesAttack(minecraft, current.pos)
                 || !PhysicsAssemblerBlock.isPhysicalAssembly(minecraft.level, current.pos)
                 || minecraft.getConnection() == null) {
             return;

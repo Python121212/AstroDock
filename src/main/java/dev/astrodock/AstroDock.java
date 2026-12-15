@@ -42,6 +42,9 @@ public final class AstroDock {
     public static final DeferredHolder<Item, BlockItem> PHYSICS_ASSEMBLER_ITEM = ITEMS.register(
             "physics_assembler", () -> new BlockItem(PHYSICS_ASSEMBLER.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Item, SuperGlueItem> SUPER_GLUE = ITEMS.register(
+            "super_glue", () -> new SuperGlueItem(new Item.Properties()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_ENTITY =
             BLOCK_ENTITY_TYPES.register("physics_assembler", () -> BlockEntityType.Builder.of(
                     PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
@@ -50,7 +53,10 @@ public final class AstroDock {
             "astrodock", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.astrodock"))
                     .icon(() -> new ItemStack(PHYSICS_ASSEMBLER_ITEM.get()))
-                    .displayItems((parameters, output) -> output.accept(PHYSICS_ASSEMBLER_ITEM.get()))
+                    .displayItems((parameters, output) -> {
+                        output.accept(PHYSICS_ASSEMBLER_ITEM.get());
+                        output.accept(SUPER_GLUE.get());
+                    })
                     .build());
 
     public static final SubLevelLoadingTicketType<Unit> ASSEMBLER_TICKET =
@@ -64,6 +70,7 @@ public final class AstroDock {
         modBus.addListener(this::addCreativeTabItems);
         modBus.addListener(AssemblerTogglePayload::register);
         PhysicsAssemblerBodies.register();
+        SuperGlueItem.register();
     }
 
     public static ResourceLocation id(final String path) {
@@ -73,6 +80,9 @@ public final class AstroDock {
     private void addCreativeTabItems(final BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
             event.accept(PHYSICS_ASSEMBLER_ITEM.get());
+        }
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(SUPER_GLUE.get());
         }
     }
 }

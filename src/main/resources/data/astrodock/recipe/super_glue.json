@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "SI",
+    "NS"
+  ],
+  "key": {
+    "S": { "item": "minecraft:slime_ball" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "N": { "item": "minecraft:iron_nugget" }
+  },
+  "result": {
+    "count": 1,
+    "id": "astrodock:super_glue"
+  }
+}
