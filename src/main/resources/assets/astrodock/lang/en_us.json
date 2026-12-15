@@ -25,5 +25,15 @@
   "message.astrodock.super_glue.too_large": "The glue area cannot exceed 3150 blocks.",
   "message.astrodock.super_glue.no_blocks": "There are no blocks to glue in this area.",
   "message.astrodock.super_glue.different_body": "Choose both corners in the same world or physical body.",
-  "message.astrodock.super_glue.missing": "The first corner is no longer available. Select it again."
+  "message.astrodock.super_glue.missing": "The first corner is no longer available. Select it again.",
+  "item.astrodock.iron_float_test": "Iron Buoyancy Test",
+  "block.astrodock.iron_float_test_block": "Iron Buoyancy Test Block",
+  "tooltip.astrodock.iron_float_test.use": "Right-click water to spawn a square iron hull (5×5×3). Reusable.",
+  "tooltip.astrodock.iron_float_test.solid": "Sneak + right-click: solid iron control. Test blocks do not drop iron.",
+  "tooltip.astrodock.iron_float_test.physics": "Uses vanilla iron weight. Floating is not forced; a small hull can sink.",
+  "message.astrodock.iron_float_test.water": "Right-click a water surface to place the iron test.",
+  "message.astrodock.iron_float_test.blocked": "The 5×5 water area and space above it must be clear.",
+  "message.astrodock.iron_float_test.unavailable": "Sable could not create the test body in this dimension.",
+  "message.astrodock.iron_float_test.spawned_hollow": "Spawned the hollow iron test hull.",
+  "message.astrodock.iron_float_test.spawned_solid": "Spawned the solid iron control."
 }

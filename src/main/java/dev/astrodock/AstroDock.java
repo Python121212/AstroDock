@@ -11,6 +11,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -45,6 +46,12 @@ public final class AstroDock {
     public static final DeferredHolder<Item, SuperGlueItem> SUPER_GLUE = ITEMS.register(
             "super_glue", () -> new SuperGlueItem(new Item.Properties()));
 
+    public static final DeferredHolder<Item, IronFloatTestItem> IRON_FLOAT_TEST = ITEMS.register(
+            "iron_float_test", () -> new IronFloatTestItem(new Item.Properties()));
+
+    public static final DeferredHolder<Block, Block> IRON_FLOAT_TEST_BLOCK = BLOCKS.register(
+            "iron_float_test_block", () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noLootTable()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_ENTITY =
             BLOCK_ENTITY_TYPES.register("physics_assembler", () -> BlockEntityType.Builder.of(
                     PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
@@ -56,6 +63,7 @@ public final class AstroDock {
                     .displayItems((parameters, output) -> {
                         output.accept(PHYSICS_ASSEMBLER_ITEM.get());
                         output.accept(SUPER_GLUE.get());
+                        output.accept(IRON_FLOAT_TEST.get());
                     })
                     .build());
 
@@ -83,6 +91,7 @@ public final class AstroDock {
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(SUPER_GLUE.get());
+            event.accept(IRON_FLOAT_TEST.get());
         }
     }
 }

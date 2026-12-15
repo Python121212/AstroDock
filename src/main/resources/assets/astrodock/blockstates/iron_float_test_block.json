@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "astrodock:block/iron_float_test_block" }
+  }
+}
