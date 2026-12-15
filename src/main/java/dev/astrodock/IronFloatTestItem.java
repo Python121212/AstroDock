@@ -55,6 +55,7 @@ public final class IronFloatTestItem extends Item {
         tooltip.add(Component.translatable("tooltip.astrodock.iron_float_test.small").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.astrodock.iron_float_test.solid").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.astrodock.iron_float_test.physics").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.astrodock.iron_float_test.water").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable(smallMode(stack)
                 ? "tooltip.astrodock.iron_float_test.current_small" : "tooltip.astrodock.iron_float_test.current_large")
                 .withStyle(ChatFormatting.AQUA));
@@ -284,6 +285,7 @@ public final class IronFloatTestItem extends Item {
             container.physicsSystem().getPipeline().onStatsChanged(body);
             body.updateLastPose();
             body.updateBoundingBox();
+            IronFloatTestWater.mark(body, mode);
             PhysicsAssemblerBodies.markManaged(container, body);
             return true;
         } catch (final RuntimeException exception) {

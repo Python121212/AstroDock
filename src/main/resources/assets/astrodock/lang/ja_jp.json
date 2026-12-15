@@ -32,6 +32,7 @@
   "tooltip.astrodock.iron_float_test.small": "空気に向けてスニーク＋右クリックで大型／小型（5×5×3）を切り替え。",
   "tooltip.astrodock.iron_float_test.solid": "水面に向けてスニーク＋右クリックで小型の中身も鉄の比較用。鉄はドロップしません。",
   "tooltip.astrodock.iron_float_test.physics": "バニラの鉄と同じ重さ。強制浮上なし。大型には35×35・深さ10以上の水が必要です。",
+  "tooltip.astrodock.iron_float_test.water": "閉じた船内は乾燥。壁・底の穴や上の縁から水が入ります。",
   "tooltip.astrodock.iron_float_test.current_large": "選択中：大型の中空船体",
   "tooltip.astrodock.iron_float_test.current_small": "選択中：小型の中空船体",
   "message.astrodock.iron_float_test.water": "水面を右クリックして鉄のテスト体を出してください。",

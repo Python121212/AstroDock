@@ -59,7 +59,8 @@ final class PhysicsAssemblerBuoyancy {
         this.shapeGetter = new ShapeGetter(level);
     }
 
-    void apply(final SubLevelPhysicsSystem physics, final ServerSubLevel subLevel, final double timeStep) {
+    void apply(final SubLevelPhysicsSystem physics, final ServerSubLevel subLevel,
+               final IronFloatTestWater.Hull hull, final double timeStep) {
         if (subLevel.isRemoved()) {
             return;
         }
@@ -69,7 +70,7 @@ final class PhysicsAssemblerBuoyancy {
             this.refresh(subLevel, geometry);
             geometry.lastScan = now;
         }
-        if (geometry.cavities.isEmpty()) {
+        if (geometry.cavities.isEmpty() || hull != null && hull.connectedWater()) {
             this.applyForce(physics, subLevel, geometry, 0.0, ZERO, ZERO, timeStep);
             return;
         }

@@ -32,6 +32,7 @@
   "tooltip.astrodock.iron_float_test.small": "Sneak + right-click air to switch between large and small (5×5×3).",
   "tooltip.astrodock.iron_float_test.solid": "Sneak + right-click water: small solid control. Test blocks never drop iron.",
   "tooltip.astrodock.iron_float_test.physics": "Vanilla iron weight; no forced floating. Large hull needs 35×35 water, at least 10 blocks deep.",
+  "tooltip.astrodock.iron_float_test.water": "Closed hull stays dry; wall or floor holes and rim overflow let water in.",
   "tooltip.astrodock.iron_float_test.current_large": "Selected: large hollow hull.",
   "tooltip.astrodock.iron_float_test.current_small": "Selected: small hollow hull.",
   "message.astrodock.iron_float_test.water": "Right-click a water surface to place the iron test.",

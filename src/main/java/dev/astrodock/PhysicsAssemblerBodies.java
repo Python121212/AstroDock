@@ -147,6 +147,7 @@ public final class PhysicsAssemblerBodies {
         }
         if (isManaged(container, parent)) {
             observer.buoyancy.invalidate(parent);
+            observer.water.invalidate(parent);
             observer.splits.expect(position.x, position.y, position.z);
         }
     }
@@ -159,7 +160,7 @@ public final class PhysicsAssemblerBodies {
         final Observer observer = observe(container);
         for (final ServerSubLevel subLevel : container.getAllSubLevels()) {
             if (isManaged(container, subLevel)) {
-                observer.buoyancy.apply(physics, subLevel, timeStep);
+                observer.buoyancy.apply(physics, subLevel, observer.water.hull(subLevel), timeStep);
             }
         }
     }
@@ -167,6 +168,7 @@ public final class PhysicsAssemblerBodies {
     private static final class Observer implements SubLevelObserver {
         private final ServerSubLevelContainer container;
         private final PhysicsAssemblerBuoyancy buoyancy;
+        private final IronFloatTestWater.Tracker water;
         private final PhysicsAssemblerSplitTracker splits = new PhysicsAssemblerSplitTracker();
         private final PhysicsAssemblerSplitTracker glueSplits = new PhysicsAssemblerSplitTracker();
         private SuperGlueData.Transfer glueSplit;
@@ -176,6 +178,7 @@ public final class PhysicsAssemblerBodies {
         private Observer(final ServerSubLevelContainer container) {
             this.container = container;
             this.buoyancy = new PhysicsAssemblerBuoyancy(container.getLevel());
+            this.water = new IronFloatTestWater.Tracker(container.getLevel());
         }
 
         @Override
@@ -221,6 +224,7 @@ public final class PhysicsAssemblerBodies {
             for (final ServerSubLevel subLevel : new ArrayList<>(this.container.getAllSubLevels())) {
                 if (isManaged(this.container, subLevel)) {
                     markManaged(this.container, subLevel);
+                    this.water.tick(subLevel);
                     if (tickHeatmaps && !subLevel.isRemoved()) {
                         subLevel.getHeatMapManager().tick();
                     }
@@ -247,6 +251,7 @@ public final class PhysicsAssemblerBodies {
 
         private void forget(final ServerSubLevel subLevel) {
             this.buoyancy.forget(subLevel);
+            this.water.forget(subLevel);
             final Set<UUID> known = this.notified.remove(subLevel.getUniqueId());
             if (known == null) {
                 return;

@@ -14,6 +14,9 @@ final class IronFloatTestShape {
     static final int LARGE_INITIAL_DEPTH = 8;
     static final int LARGE_MIN_WATER_DEPTH = 10;
     private static final double IRON_MASS = 4.0;
+    private static final List<Cell> HOLLOW_BLOCKS = createBlocks(Mode.HOLLOW);
+    private static final List<Cell> SOLID_BLOCKS = createBlocks(Mode.SOLID);
+    private static final List<Cell> LARGE_BLOCKS = createBlocks(Mode.LARGE_HOLLOW);
 
     private IronFloatTestShape() {
     }
@@ -59,6 +62,50 @@ final class IronFloatTestShape {
         return solid ? Mode.SOLID : small ? Mode.HOLLOW : Mode.LARGE_HOLLOW;
     }
 
+    static int waterModeId(final Mode mode) {
+        if (mode == Mode.HOLLOW) return 0;
+        if (mode == Mode.LARGE_HOLLOW) return 1;
+        return -1;
+    }
+
+    static Mode waterMode(final int id) {
+        return switch (id) {
+            case 0 -> Mode.HOLLOW;
+            case 1 -> Mode.LARGE_HOLLOW;
+            case -1 -> null;
+            default -> throw new IllegalArgumentException("Invalid iron hull water mode: " + id);
+        };
+    }
+
+    static boolean isInterior(final Mode mode, final int x, final int y, final int z) {
+        return !mode.solid() && y >= 1 && y < mode.height()
+                && Math.abs(x) < mode.width() / 2 && Math.abs(z) < mode.depth() / 2;
+    }
+
+    static boolean isShell(final Mode mode, final int x, final int y, final int z) {
+        return y >= 0 && y < mode.height() && Math.abs(x) <= mode.width() / 2 && Math.abs(z) <= mode.depth() / 2
+                && (y == 0 || Math.abs(x) == mode.width() / 2 || Math.abs(z) == mode.depth() / 2);
+    }
+
+    static Cell inlet(final Mode mode, final int x, final int y, final int z) {
+        if (mode.solid() || y < 0 || y > mode.height() || Math.abs(x) > mode.width() / 2
+                || Math.abs(z) > mode.depth() / 2) {
+            return null;
+        }
+        final int innerX = Math.max(-mode.width() / 2 + 1, Math.min(mode.width() / 2 - 1, x));
+        final int innerZ = Math.max(-mode.depth() / 2 + 1, Math.min(mode.depth() / 2 - 1, z));
+        final int innerY = Math.max(1, Math.min(mode.height() - 1, y));
+        return new Cell(innerX, innerY, innerZ);
+    }
+
+    static boolean connectedWater(final boolean openingWet, final boolean interiorWater) {
+        return openingWet || interiorWater;
+    }
+
+    static boolean flooded(final boolean rimWet, final boolean openingWet, final boolean interiorWater) {
+        return rimWet || connectedWater(openingWet, interiorWater);
+    }
+
     static List<Cell> footprint() {
         return footprint(Mode.HOLLOW);
     }
@@ -76,11 +123,19 @@ final class IronFloatTestShape {
     }
 
     static List<Cell> blocks(final Mode mode) {
+        return switch (mode) {
+            case HOLLOW -> HOLLOW_BLOCKS;
+            case SOLID -> SOLID_BLOCKS;
+            case LARGE_HOLLOW -> LARGE_BLOCKS;
+        };
+    }
+
+    private static List<Cell> createBlocks(final Mode mode) {
         final List<Cell> cells = new ArrayList<>();
         for (int y = 0; y < mode.height(); y++) {
             for (int z = -mode.depth() / 2; z <= mode.depth() / 2; z++) {
                 for (int x = -mode.width() / 2; x <= mode.width() / 2; x++) {
-                    if (mode.solid() || y == 0 || Math.abs(x) == mode.width() / 2 || Math.abs(z) == mode.depth() / 2) {
+                    if (mode.solid() || isShell(mode, x, y, z)) {
                         cells.add(new Cell(x, y, z));
                     }
                 }
