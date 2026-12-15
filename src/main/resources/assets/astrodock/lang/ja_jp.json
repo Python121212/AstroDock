@@ -10,6 +10,20 @@
   "message.astrodock.physics_assembler.missing": "物理化したブロックが見つかりません。",
   "message.astrodock.physics_assembler.blocked": "戻す位置が塞がっているため、通常のブロックに戻せません。",
   "message.astrodock.physics_assembler.not_aligned": "物理化した本体がグリッドに整列していません。",
-  "message.astrodock.physics_assembler.multiple_blocks": "このアセンブラは対象を1ブロックのみ扱います。追加したブロックは削除していません。",
-  "message.astrodock.physics_assembler.too_large": "一度に戻せる範囲を超えています（上限4096マス）。"
+  "message.astrodock.physics_assembler.multiple_blocks": "接着したブロックだけをまとめます。接着していない追加ブロックは削除していません。",
+  "message.astrodock.physics_assembler.too_large": "一度に扱える範囲を超えています（上限4096マス）。",
+  "item.astrodock.super_glue": "超粘着剤",
+  "tooltip.astrodock.super_glue.select": "対角の2点を右クリックで接着。スニーク＋右クリックで選択を中止。",
+  "tooltip.astrodock.super_glue.remove": "接着済みの範囲を左クリックで解除。オフハンドでは設置したブロックを自動接着。",
+  "message.astrodock.super_glue.first": "1点目を選択しました。反対側の角を右クリック。スニーク＋右クリックで中止。",
+  "message.astrodock.super_glue.applied": "範囲を接着しました。",
+  "message.astrodock.super_glue.already": "この範囲はすでに接着されています。",
+  "message.astrodock.super_glue.cancelled": "接着範囲の選択を中止しました。",
+  "message.astrodock.super_glue.removed": "範囲の接着を解除しました。",
+  "message.astrodock.super_glue.invalid": "接着できるブロックを選んでください。",
+  "message.astrodock.super_glue.too_far": "2点の距離は24ブロック未満にしてください。",
+  "message.astrodock.super_glue.too_large": "接着範囲は3150ブロック以内にしてください。",
+  "message.astrodock.super_glue.no_blocks": "この範囲には接着できるブロックがありません。",
+  "message.astrodock.super_glue.different_body": "同じワールドまたは同じ物理体の中で2点を選んでください。",
+  "message.astrodock.super_glue.missing": "1点目がなくなりました。もう一度選択してください。"
 }

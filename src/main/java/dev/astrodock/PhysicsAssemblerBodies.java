@@ -130,13 +130,25 @@ public final class PhysicsAssemblerBodies {
         }
         final Observer observer = observe(container);
         observer.splits.clear();
-        if (!(Sable.HELPER.getContaining(serverLevel, anchor) instanceof ServerSubLevel parent)
-                || !isManaged(container, parent)) {
+        observer.glueSplits.clear();
+        observer.glueSplit = null;
+        observer.glueAnchor = null;
+        if (!(Sable.HELPER.getContaining(serverLevel, anchor) instanceof ServerSubLevel parent)) {
             return;
         }
         final Vec3 position = parent.logicalPose().transformPosition(Vec3.atCenterOf(anchor));
-        observer.buoyancy.invalidate(parent);
-        observer.splits.expect(position.x, position.y, position.z);
+        final SuperGlueData glue = SuperGlueData.getOrLoad(serverLevel);
+        final SuperGlueData.Transfer transfer = glue.prepare(parent.getUniqueId(), blocks,
+                pos -> PhysicsAssemblerBlockEntity.isGlueable(serverLevel, pos, serverLevel.getBlockState(pos)));
+        if (!transfer.isEmpty()) {
+            observer.glueSplit = transfer;
+            observer.glueAnchor = anchor.immutable();
+            observer.glueSplits.expect(position.x, position.y, position.z);
+        }
+        if (isManaged(container, parent)) {
+            observer.buoyancy.invalidate(parent);
+            observer.splits.expect(position.x, position.y, position.z);
+        }
     }
 
     private static void physicsTick(final SubLevelPhysicsSystem physics, final double timeStep) {
@@ -156,6 +168,9 @@ public final class PhysicsAssemblerBodies {
         private final ServerSubLevelContainer container;
         private final PhysicsAssemblerBuoyancy buoyancy;
         private final PhysicsAssemblerSplitTracker splits = new PhysicsAssemblerSplitTracker();
+        private final PhysicsAssemblerSplitTracker glueSplits = new PhysicsAssemblerSplitTracker();
+        private SuperGlueData.Transfer glueSplit;
+        private BlockPos glueAnchor;
         private final Map<UUID, Set<UUID>> notified = new HashMap<>();
 
         private Observer(final ServerSubLevelContainer container) {
@@ -169,6 +184,18 @@ public final class PhysicsAssemblerBodies {
                 return;
             }
             final var position = child.logicalPose().position();
+            if (this.glueSplit != null && this.glueSplits.matches(position.x(), position.y(), position.z())) {
+                final SuperGlueData.Transfer transfer = this.glueSplit;
+                final BlockPos anchor = this.glueAnchor;
+                this.glueSplit = null;
+                this.glueAnchor = null;
+                final ServerLevel level = this.container.getLevel();
+                final BlockPos center = child.getPlot().getCenterBlock();
+                if (SuperGlueData.getOrLoad(level).commit(transfer, child.getUniqueId(),
+                        pos -> SuperGlueData.translate(pos, anchor, center))) {
+                    SuperGlueItem.syncNearby(level);
+                }
+            }
             if (this.splits.matches(position.x(), position.y(), position.z())) {
                 markManaged(this.container, child);
             }
@@ -178,6 +205,12 @@ public final class PhysicsAssemblerBodies {
         public void onSubLevelRemoved(final SubLevel subLevel, final SubLevelRemovalReason reason) {
             if (subLevel instanceof ServerSubLevel serverSubLevel) {
                 this.forget(serverSubLevel);
+                if (reason == SubLevelRemovalReason.REMOVED) {
+                    final ServerLevel level = this.container.getLevel();
+                    if (SuperGlueData.getOrLoad(level).removeOwner(serverSubLevel.getUniqueId())) {
+                        SuperGlueItem.syncNearby(level);
+                    }
+                }
             }
         }
 
@@ -194,6 +227,9 @@ public final class PhysicsAssemblerBodies {
                 }
             }
             this.splits.clear();
+            this.glueSplits.clear();
+            this.glueSplit = null;
+            this.glueAnchor = null;
         }
 
         private void sync(final ServerSubLevel subLevel) {

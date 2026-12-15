@@ -203,7 +203,7 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock, B
     @Override
     protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos,
                                                  final Player player, final BlockHitResult hit) {
-        if (player.isSecondaryUseActive()) {
+        if (player.isSecondaryUseActive() || SuperGlueItem.activeHand(player) != null) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide) {
@@ -216,7 +216,7 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock, B
     protected ItemInteractionResult useItemOn(final ItemStack stack, final BlockState state, final Level level,
                                               final BlockPos pos, final Player player, final InteractionHand hand,
                                               final BlockHitResult hit) {
-        if (player.isSecondaryUseActive()) {
+        if (player.isSecondaryUseActive() || stack.getItem() instanceof SuperGlueItem) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide) {

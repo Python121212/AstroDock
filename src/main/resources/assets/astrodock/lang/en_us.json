@@ -10,6 +10,20 @@
   "message.astrodock.physics_assembler.missing": "The physical block is no longer available.",
   "message.astrodock.physics_assembler.blocked": "Cannot return to blocks: a destination grid position is occupied.",
   "message.astrodock.physics_assembler.not_aligned": "The physical assembly is not aligned to the grid yet.",
-  "message.astrodock.physics_assembler.multiple_blocks": "This assembler supports one target block. The extra blocks were not removed.",
-  "message.astrodock.physics_assembler.too_large": "The area is too large to return safely (limit: 4096 grid cells)."
+  "message.astrodock.physics_assembler.multiple_blocks": "Only explicitly glued blocks can be gathered; extra unglued blocks were not removed.",
+  "message.astrodock.physics_assembler.too_large": "The area is too large to assemble or return safely (limit: 4096 grid cells).",
+  "item.astrodock.super_glue": "Super Glue",
+  "tooltip.astrodock.super_glue.select": "Right-click opposite corners to glue a region; sneak right-click to cancel.",
+  "tooltip.astrodock.super_glue.remove": "Left-click a glued area to remove it. Offhand: glue placed blocks automatically.",
+  "message.astrodock.super_glue.first": "First corner selected. Right-click the opposite corner; sneak right-click to cancel.",
+  "message.astrodock.super_glue.applied": "The area is glued.",
+  "message.astrodock.super_glue.already": "This area is already glued.",
+  "message.astrodock.super_glue.cancelled": "Glue selection cancelled.",
+  "message.astrodock.super_glue.removed": "Glue removed from the area.",
+  "message.astrodock.super_glue.invalid": "Choose a block that can be glued.",
+  "message.astrodock.super_glue.too_far": "The corners must be less than 24 blocks apart.",
+  "message.astrodock.super_glue.too_large": "The glue area cannot exceed 3150 blocks.",
+  "message.astrodock.super_glue.no_blocks": "There are no blocks to glue in this area.",
+  "message.astrodock.super_glue.different_body": "Choose both corners in the same world or physical body.",
+  "message.astrodock.super_glue.missing": "The first corner is no longer available. Select it again."
 }

@@ -11,6 +11,7 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -33,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class PhysicsAssemblerBlockEntity extends BlockEntity {
     private static final int MOVE_FLAG = 64;
-    private static final int MAX_RESTORE_BLOCKS = 4096;
+    private static final int MAX_RESTORE_BLOCKS = SuperGlueRegions.MAX_ASSEMBLY_BLOCKS;
 
     private UUID subLevelId;
     private BlockPos origin; // original target position (also the legacy 1.1 field)
@@ -89,19 +90,58 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
             return Result.INVALID_TARGET;
         }
 
-        final Snapshot assembler = this.snapshot(level, assemblerPos);
-        final Snapshot targetSnapshot = this.snapshot(level, target);
-        final List<BlockPos> blocks = List.of(assemblerPos, target);
-        final ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, assemblerPos, blocks, bounds(blocks));
+        final UUID owner = SuperGlueData.owner(level, target);
+        final SuperGlueData glue = SuperGlueData.getOrLoad(level);
+        final SuperGlueRegions regions = glue.regions(owner);
+        final SuperGlueRegions.Gather gathered = regions == null
+                ? new SuperGlueRegions.Gather(List.of(SuperGlueData.point(target)), false)
+                : regions.gather(SuperGlueData.point(target), point -> {
+                    final BlockPos pos = SuperGlueData.pos(point);
+                    return isGlueable(level, pos, level.getBlockState(pos));
+                }, MAX_RESTORE_BLOCKS - 1);
+        if (gathered.tooLarge()) {
+            return Result.TOO_LARGE;
+        }
+        final LinkedHashSet<BlockPos> selected = new LinkedHashSet<>();
+        selected.add(assemblerPos);
+        selected.add(target);
+        for (final SuperGlueRegions.Point point : gathered.blocks()) {
+            selected.add(SuperGlueData.pos(point));
+        }
+        final List<BlockPos> blocks = new ArrayList<>(selected);
+        final BoundingBox3i assemblyBounds = bounds(blocks);
+        if (volume(assemblyBounds) > MAX_RESTORE_BLOCKS) {
+            return Result.TOO_LARGE;
+        }
+        final List<Snapshot> snapshots = new ArrayList<>(blocks.size());
+        for (final BlockPos pos : blocks) {
+            final Snapshot snapshot = this.snapshot(level, pos);
+            if (snapshot == null) {
+                return Result.INVALID_TARGET;
+            }
+            snapshots.add(snapshot);
+        }
+        final SuperGlueData.Transfer transfer = glue.prepare(owner, blocks,
+                pos -> isGlueable(level, pos, level.getBlockState(pos)));
+        final ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, assemblerPos, blocks, assemblyBounds);
         final BlockPos center = subLevel.getPlot().getCenterBlock();
         final BlockPos targetSource = center.relative(direction);
         final BlockState movedAssembler = level.getBlockState(center);
         final BlockState movedTarget = level.getBlockState(targetSource);
-        if (subLevel.isRemoved() || subLevel.getSelfMassTracker().isInvalid()
-                || !(movedAssembler.getBlock() instanceof PhysicsAssemblerBlock)
-                || !movedTarget.equals(targetState)
-                || !(level.getBlockEntity(center) instanceof PhysicsAssemblerBlockEntity)) {
-            this.restoreAssemblyFailure(level, container, subLevel, assembler, targetSnapshot);
+        boolean complete = !subLevel.isRemoved() && !subLevel.getSelfMassTracker().isInvalid()
+                && movedAssembler.getBlock() instanceof PhysicsAssemblerBlock && movedTarget.equals(targetState)
+                && level.getBlockEntity(center) instanceof PhysicsAssemblerBlockEntity;
+        if (complete) {
+            for (final Snapshot snapshot : snapshots) {
+                final BlockPos destination = SuperGlueData.translate(snapshot.source(), assemblerPos, center);
+                if (!level.getBlockState(destination).equals(snapshot.state())) {
+                    complete = false;
+                    break;
+                }
+            }
+        }
+        if (!complete) {
+            this.restoreAssemblyFailure(level, container, subLevel, snapshots);
             return Result.INVALID_TARGET;
         }
 
@@ -109,6 +149,9 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         moved.track(subLevel.getUniqueId(), assemblerPos, target, direction);
         moved.setActive(level, true);
         PhysicsAssemblerBodies.markManaged(container, subLevel);
+        if (glue.commit(transfer, subLevel.getUniqueId(), pos -> SuperGlueData.translate(pos, assemblerPos, center))) {
+            SuperGlueItem.syncNearby(level);
+        }
         level.playSound(null, assemblerPos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.5F, 0.6F);
         return Result.SUCCESS;
     }
@@ -158,9 +201,15 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         for (final Snapshot snapshot : snapshots) {
             moves.add(new Move(snapshot, transform.apply(snapshot.source())));
         }
+        final SuperGlueData glue = SuperGlueData.getOrLoad(level);
+        final SuperGlueData.Transfer transfer = glue.prepare(subLevel.getUniqueId(),
+                snapshots.stream().map(Snapshot::source).toList(), pos -> isGlueable(level, pos, level.getBlockState(pos)));
         final Result result = this.restoreMoves(level, anchor, assemblerDestination, rotation, moves);
         if (result != Result.SUCCESS) {
             return result;
+        }
+        if (glue.commit(transfer, SuperGlueData.WORLD, transform::apply)) {
+            SuperGlueItem.syncNearby(level);
         }
 
         if (level.getBlockEntity(assemblerDestination) instanceof PhysicsAssemblerBlockEntity destinationAssembler) {
@@ -191,8 +240,14 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         for (final Snapshot snapshot : snapshots) {
             moves.add(new Move(snapshot, transform.apply(snapshot.source())));
         }
+        final SuperGlueData glue = SuperGlueData.getOrLoad(level);
+        final SuperGlueData.Transfer transfer = glue.prepare(subLevel.getUniqueId(),
+                snapshots.stream().map(Snapshot::source).toList(), pos -> isGlueable(level, pos, level.getBlockState(pos)));
         final Result result = this.restoreMoves(level, center, destination, rotation, moves);
         if (result == Result.SUCCESS) {
+            if (glue.commit(transfer, SuperGlueData.WORLD, transform::apply)) {
+                SuperGlueItem.syncNearby(level);
+            }
             this.removeSubLevel(container, subLevel);
             this.clearTracking(level, true);
             final Vec3 sound = PhysicsAssemblerBlock.worldPosition(level, this.worldPosition);
@@ -269,14 +324,18 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
     }
 
     static boolean isValidTarget(final BlockGetter level, final BlockPos pos, final BlockState state) {
+        return isGlueable(level, pos, state) && !state.getCollisionShape(level, pos).isEmpty()
+                && PhysicsBlockPropertyHelper.getMass(level, pos, state) > 0.0;
+    }
+
+    /** Decorations with no collision can travel with a glued structure but are not standalone suction targets. */
+    static boolean isGlueable(final BlockGetter level, final BlockPos pos, final BlockState state) {
         return !state.isAir()
                 && !(state.getBlock() instanceof PhysicsAssemblerBlock)
                 && !(state.getBlock() instanceof LiquidBlock)
                 && !state.is(Blocks.BEDROCK)
                 && !state.is(Blocks.BARRIER)
-                && state.getDestroySpeed(level, pos) >= 0.0F
-                && !state.getCollisionShape(level, pos).isEmpty()
-                && PhysicsBlockPropertyHelper.getMass(level, pos, state) > 0.0;
+                && state.getDestroySpeed(level, pos) >= 0.0F;
     }
 
     private List<Snapshot> snapshots(final ServerLevel level, final ServerSubLevel subLevel, final Snapshot... fallbacks) {
@@ -438,9 +497,10 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
     }
 
     private void restoreAssemblyFailure(final ServerLevel level, final ServerSubLevelContainer container,
-                                        final ServerSubLevel subLevel, final Snapshot assembler, final Snapshot target) {
-        this.restoreSnapshot(level, assembler.source(), assembler);
-        this.restoreSnapshot(level, target.source(), target);
+                                        final ServerSubLevel subLevel, final List<Snapshot> snapshots) {
+        for (final Snapshot snapshot : snapshots) {
+            this.restoreSnapshot(level, snapshot.source(), snapshot);
+        }
         if (container.getSubLevel(subLevel.getUniqueId()) == subLevel) {
             this.removeSubLevel(container, subLevel);
         }
@@ -495,6 +555,17 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
             maxZ = Math.max(maxZ, pos.getZ());
         }
         return new BoundingBox3i(minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    private static long volume(final BoundingBox3ic box) {
+        final long width = (long) box.maxX() - box.minX() + 1;
+        final long height = (long) box.maxY() - box.minY() + 1;
+        final long depth = (long) box.maxZ() - box.minZ() + 1;
+        try {
+            return Math.multiplyExact(Math.multiplyExact(width, height), depth);
+        } catch (final ArithmeticException ignored) {
+            return Long.MAX_VALUE;
+        }
     }
 
     private ServerSubLevel findSubLevel(final ServerSubLevelContainer container) {
