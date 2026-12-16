@@ -52,6 +52,13 @@ public final class AstroDock {
     public static final DeferredHolder<Block, Block> IRON_FLOAT_TEST_BLOCK = BLOCKS.register(
             "iron_float_test_block", () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noLootTable()));
 
+    public static final DeferredHolder<Block, IronHandleBlock> IRON_HANDLE = BLOCKS.register(
+            "iron_handle", () -> new IronHandleBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(2.0F, 6.0F).sound(SoundType.COPPER).noOcclusion().forceSolidOn()));
+
+    public static final DeferredHolder<Item, IronHandleItem> IRON_HANDLE_ITEM = ITEMS.register(
+            "iron_handle", () -> new IronHandleItem(IRON_HANDLE.get(), new Item.Properties()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_ENTITY =
             BLOCK_ENTITY_TYPES.register("physics_assembler", () -> BlockEntityType.Builder.of(
                     PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
@@ -63,6 +70,7 @@ public final class AstroDock {
                     .displayItems((parameters, output) -> {
                         output.accept(PHYSICS_ASSEMBLER_ITEM.get());
                         output.accept(SUPER_GLUE.get());
+                        output.accept(IRON_HANDLE_ITEM.get());
                         output.accept(IRON_FLOAT_TEST.get());
                     })
                     .build());
@@ -79,6 +87,7 @@ public final class AstroDock {
         modBus.addListener(AssemblerTogglePayload::register);
         PhysicsAssemblerBodies.register();
         SuperGlueItem.register();
+        IronHandleInteraction.register();
     }
 
     public static ResourceLocation id(final String path) {
@@ -88,6 +97,10 @@ public final class AstroDock {
     private void addCreativeTabItems(final BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
             event.accept(PHYSICS_ASSEMBLER_ITEM.get());
+            event.accept(IRON_HANDLE_ITEM.get());
+        }
+        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
+            event.accept(IRON_HANDLE_ITEM.get());
         }
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(SUPER_GLUE.get());

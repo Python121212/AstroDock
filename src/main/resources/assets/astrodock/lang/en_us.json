@@ -44,5 +44,10 @@
   "message.astrodock.iron_float_test.mode_small": "Small hollow hull selected (5×5×3).",
   "message.astrodock.iron_float_test.spawned_hollow": "Spawned the small hollow iron test hull.",
   "message.astrodock.iron_float_test.spawned_large": "Spawned the large hollow iron hull.",
-  "message.astrodock.iron_float_test.spawned_solid": "Spawned the small solid iron control."
+  "message.astrodock.iron_float_test.spawned_solid": "Spawned the small solid iron control.",
+  "block.astrodock.iron_handle": "Iron Handle",
+  "item.astrodock.iron_handle": "Iron Handle",
+  "tooltip.astrodock.iron_handle.hold": "Hold right-click with an empty hand to pull yourself toward the handle.",
+  "tooltip.astrodock.iron_handle.move": "Sneak + hold right-click to move a physical object; scroll to adjust distance.",
+  "tooltip.astrodock.iron_handle.release": "Release right-click to let go."
 }

@@ -44,5 +44,10 @@
   "message.astrodock.iron_float_test.mode_small": "小型の中空船体（5×5×3）に切り替えました。",
   "message.astrodock.iron_float_test.spawned_hollow": "小型の中空鉄製テスト体を出しました。",
   "message.astrodock.iron_float_test.spawned_large": "大型の中空鉄製テスト体を出しました。",
-  "message.astrodock.iron_float_test.spawned_solid": "小型の中身も鉄の比較用テスト体を出しました。"
+  "message.astrodock.iron_float_test.spawned_solid": "小型の中身も鉄の比較用テスト体を出しました。",
+  "block.astrodock.iron_handle": "Iron Handle",
+  "item.astrodock.iron_handle": "Iron Handle",
+  "tooltip.astrodock.iron_handle.hold": "素手で右クリック長押し：ハンドルへ自分が引き寄せられます。",
+  "tooltip.astrodock.iron_handle.move": "スニーク＋右クリック長押し：物理化した物体を運べます。ホイールで距離を調整。",
+  "tooltip.astrodock.iron_handle.release": "右クリックを離すと解除します。"
 }

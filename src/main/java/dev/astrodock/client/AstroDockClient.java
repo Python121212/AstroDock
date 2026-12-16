@@ -3,6 +3,8 @@ package dev.astrodock.client;
 import dev.astrodock.AssemblerPunchPayload;
 import dev.astrodock.AssemblerTogglePayload;
 import dev.astrodock.AstroDock;
+import dev.astrodock.IronHandleBlock;
+import dev.astrodock.IronHandleStatePayload;
 import dev.astrodock.PhysicsAssemblerBlock;
 import dev.astrodock.PhysicsAssemblerHold;
 import dev.astrodock.PhysicsAssemblerLever;
@@ -28,6 +30,8 @@ public final class AstroDockClient {
 
     public AstroDockClient() {
         PhysicsAssemblerBlock.setClientInteraction(AstroDockClient::begin);
+        IronHandleBlock.setClientInteraction(IronHandleClient::begin);
+        IronHandleStatePayload.setClientState(IronHandleClient::state);
         dev.astrodock.SuperGlueItem.setClientState(SuperGlueClient::state);
         dev.astrodock.IronFloatTestWater.setClientState(IronFloatTestWaterClient::state);
         NeoForge.EVENT_BUS.addListener(AstroDockClient::onFrame);
@@ -78,6 +82,7 @@ public final class AstroDockClient {
         final Minecraft minecraft = Minecraft.getInstance();
         SuperGlueClient.tick(minecraft);
         IronFloatTestWaterClient.tick(minecraft);
+        IronHandleClient.tick(minecraft);
         if (minecraft.level == null) {
             PhysicsAssemblerBlock.clearManagedBodies();
         }
@@ -125,13 +130,19 @@ public final class AstroDockClient {
             SuperGlueClient.releaseAttack();
             releaseAttack(Minecraft.getInstance());
         }
-        if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && event.getAction() == GLFW.GLFW_RELEASE
-                && interaction != null) {
-            finish();
+        if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && event.getAction() == GLFW.GLFW_RELEASE) {
+            IronHandleClient.release();
+            if (interaction != null) {
+                finish();
+            }
         }
     }
 
     private static void onScroll(final InputEvent.MouseScrollingEvent event) {
+        if (IronHandleClient.scroll(event)) {
+            event.setCanceled(true);
+            return;
+        }
         if (interaction == null) {
             return;
         }
