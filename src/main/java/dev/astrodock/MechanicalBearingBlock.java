@@ -111,14 +111,25 @@ public final class MechanicalBearingBlock extends Block implements EntityBlock, 
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(final Level level, final BlockState state,
                                                                  final BlockEntityType<T> type) {
         // A physicalized bearing only sees its storage position: world-side placements never reach it
-        // through neighborChanged, so the block entity polls for a payload to spin.
+        // through neighborChanged, so the block entity polls for a payload to spin. The ticker class is
+        // concrete (BlockEntityTicker<BlockEntity>) because lambdas cannot be inferred reliably here.
         if (level.isClientSide) {
             return null;
         }
-        return createTickerHelper(type, AstroDock.MECHANICAL_BEARING_ENTITY.get(),
-                MechanicalBearingBlockEntity::serverTick);
+        return (BlockEntityTicker<T>) new PollingTicker();
+    }
+
+    private static final class PollingTicker implements BlockEntityTicker<BlockEntity> {
+        @Override
+        public void tick(final Level level, final BlockPos pos, final BlockEntity blockEntity) {
+            if (level instanceof ServerLevel serverLevel
+                    && blockEntity instanceof MechanicalBearingBlockEntity bearing) {
+                MechanicalBearing.poll(serverLevel, pos, bearing);
+            }
+        }
     }
 }
