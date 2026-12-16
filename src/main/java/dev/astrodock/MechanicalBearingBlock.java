@@ -13,6 +13,8 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -106,5 +108,19 @@ public final class MechanicalBearingBlock extends Block implements EntityBlock, 
     @Override
     public BlockEntity newBlockEntity(final BlockPos pos, final BlockState state) {
         return new MechanicalBearingBlockEntity(pos, state);
+    }
+
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(final Level level, final BlockState state,
+                                                                 final BlockEntityType<T> type) {
+        // A physicalized bearing only sees its storage position: world-side placements never reach it
+        // through neighborChanged, so the block entity polls for a payload to spin.
+        return level.isClientSide ? null
+                : (tickerLevel, pos, blockEntity) -> {
+                    if (tickerLevel instanceof ServerLevel serverLevel
+                            && blockEntity instanceof MechanicalBearingBlockEntity bearing) {
+                        MechanicalBearing.poll(serverLevel, pos, bearing);
+                    }
+                };
     }
 }
