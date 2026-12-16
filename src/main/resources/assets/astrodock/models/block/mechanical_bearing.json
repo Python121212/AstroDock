@@ -1,0 +1,59 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "metal": "astrodock:block/assembler_metal",
+    "wood": "minecraft:block/oak_planks",
+    "plate": "minecraft:block/slime_block",
+    "particle": "astrodock:block/assembler_metal"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 2],
+      "faces": {
+        "north": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "east": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "west": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "up": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "down": { "texture": "#metal", "uv": [0, 0, 16, 16] }
+      }
+    },
+    {
+      "from": [0, 0, 2],
+      "to": [16, 16, 14],
+      "faces": {
+        "north": { "texture": "#wood", "uv": [0, 0, 16, 16] },
+        "east": { "texture": "#wood", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#wood", "uv": [0, 0, 16, 16] },
+        "west": { "texture": "#wood", "uv": [0, 0, 16, 16] },
+        "up": { "texture": "#wood", "uv": [0, 0, 16, 16] },
+        "down": { "texture": "#wood", "uv": [0, 0, 16, 16] }
+      }
+    },
+    {
+      "from": [0, 0, 14],
+      "to": [16, 16, 15.5],
+      "faces": {
+        "north": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "east": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "west": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "up": { "texture": "#metal", "uv": [0, 0, 16, 16] },
+        "down": { "texture": "#metal", "uv": [0, 0, 16, 16] }
+      }
+    },
+    {
+      "from": [2, 2, 15.5],
+      "to": [14, 14, 16],
+      "faces": {
+        "north": { "texture": "#plate", "uv": [0, 0, 16, 16] },
+        "east": { "texture": "#plate", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#plate", "uv": [0, 0, 16, 16] },
+        "west": { "texture": "#plate", "uv": [0, 0, 16, 16] },
+        "up": { "texture": "#plate", "uv": [0, 0, 16, 16] },
+        "down": { "texture": "#plate", "uv": [0, 0, 16, 16] }
+      }
+    }
+  ]
+}

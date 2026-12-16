@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "astrodock:iron_float_test_block",
+    "astrodock:iron_handle",
+    "astrodock:mechanical_bearing"
+  ]
+}

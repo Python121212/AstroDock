@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "astrodock:block/mechanical_bearing",
+      "x": 270
+    },
+    "facing=east": {
+      "model": "astrodock:block/mechanical_bearing",
+      "y": 270
+    },
+    "facing=north": {
+      "model": "astrodock:block/mechanical_bearing",
+      "y": 180
+    },
+    "facing=south": {
+      "model": "astrodock:block/mechanical_bearing"
+    },
+    "facing=up": {
+      "model": "astrodock:block/mechanical_bearing",
+      "x": 90
+    },
+    "facing=west": {
+      "model": "astrodock:block/mechanical_bearing",
+      "y": 90
+    }
+  }
+}

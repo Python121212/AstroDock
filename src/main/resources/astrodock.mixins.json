@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "dev.astrodock.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "client": [
+    "CameraWaterFogMixin",
+    "IronHandlePoseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
