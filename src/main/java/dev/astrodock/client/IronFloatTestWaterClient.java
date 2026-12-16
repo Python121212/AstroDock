@@ -2,6 +2,7 @@ package dev.astrodock.client;
 
 import dev.astrodock.IronFloatTestWater;
 import dev.astrodock.IronFloatTestWaterPayload;
+import dev.ryanhcode.sable.SableClient;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import java.util.HashMap;
@@ -49,6 +50,8 @@ public final class IronFloatTestWaterClient {
         if (level == null) {
             return;
         }
+        // A payload can arrive before Sable's first frame for a newly loaded level.
+        SableClient.WATER_OCCLUSION_RENDERER.update();
         final SubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null) {
             return;

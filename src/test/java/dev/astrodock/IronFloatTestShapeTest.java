@@ -143,25 +143,51 @@ class IronFloatTestShapeTest {
     }
 
     @Test
-    void onlyTheHollowInteriorIsOccludedNotTheShellOrRoof() {
+    void occlusionCoversTheFloorAndWallsAsWellAsTheInteriorButNotTheRoofOrExterior() {
         for (final IronFloatTestShape.Mode mode : new IronFloatTestShape.Mode[]{IronFloatTestShape.Mode.HOLLOW, IronFloatTestShape.Mode.LARGE_HOLLOW}) {
             int interior = 0;
             int shell = 0;
+            int occluded = 0;
             for (final IronFloatTestShape.Cell cell : IronFloatTestShape.footprint(mode)) {
                 final boolean in = IronFloatTestShape.isInterior(mode, cell.x(), cell.y(), cell.z());
                 final boolean wall = IronFloatTestShape.isShell(mode, cell.x(), cell.y(), cell.z());
                 assertFalse(in && wall);
+                assertEquals(in || wall, IronFloatTestShape.isOcclusionCell(mode, cell.x(), cell.y(), cell.z()));
                 if (in) interior++;
                 if (wall) shell++;
+                if (IronFloatTestShape.isOcclusionCell(mode, cell.x(), cell.y(), cell.z())) occluded++;
             }
             assertEquals(IronFloatTestShape.airVolume(mode), interior);
             assertEquals(IronFloatTestShape.blockCount(mode), shell);
+            assertEquals(IronFloatTestShape.footprint(mode).size(), occluded);
             assertFalse(IronFloatTestShape.isInterior(mode, 0, 0, 0));
-            assertFalse(IronFloatTestShape.isInterior(mode, 0, mode.height(), 0));
+            assertTrue(IronFloatTestShape.isOcclusionCell(mode, 0, 0, 0));
+            assertTrue(IronFloatTestShape.isOcclusionCell(mode, mode.width() / 2, 1, 0));
+            assertFalse(IronFloatTestShape.isOcclusionCell(mode, 0, -1, 0));
+            assertFalse(IronFloatTestShape.isOcclusionCell(mode, 0, mode.height(), 0));
             assertFalse(IronFloatTestShape.isInterior(mode, mode.width() / 2, 1, 0));
-            assertFalse(IronFloatTestShape.isShell(mode, mode.width() / 2 + 1, 1, 0));
+            assertFalse(IronFloatTestShape.isOcclusionCell(mode, mode.width() / 2 + 1, 1, 0));
         }
         assertFalse(IronFloatTestShape.isInterior(IronFloatTestShape.Mode.SOLID, 0, 1, 0));
+        assertFalse(IronFloatTestShape.isOcclusionCell(IronFloatTestShape.Mode.SOLID, 0, 0, 0));
+    }
+
+    @Test
+    void cameraFogIsSuppressedOnlyInsideTheDryHullAtBlockBoundaries() {
+        for (final IronFloatTestShape.Mode mode : new IronFloatTestShape.Mode[]{IronFloatTestShape.Mode.HOLLOW, IronFloatTestShape.Mode.LARGE_HOLLOW}) {
+            final int halfWidth = mode.width() / 2;
+            final int halfDepth = mode.depth() / 2;
+            assertTrue(IronFloatTestShape.cameraInterior(mode, 0.0, 1.0, 0.0));
+            assertTrue(IronFloatTestShape.cameraInterior(mode, 0.0, 2.62, 0.0));
+            assertTrue(IronFloatTestShape.cameraInterior(mode, -halfWidth + 1.0, 1.0, -halfDepth + 1.0));
+            assertTrue(IronFloatTestShape.cameraInterior(mode, halfWidth - 0.001, mode.height() - 0.001, halfDepth - 0.001));
+            assertFalse(IronFloatTestShape.cameraInterior(mode, 0.0, 0.999, 0.0));
+            assertFalse(IronFloatTestShape.cameraInterior(mode, 0.0, mode.height(), 0.0));
+            assertFalse(IronFloatTestShape.cameraInterior(mode, -halfWidth + 0.999, 1.0, 0.0));
+            assertFalse(IronFloatTestShape.cameraInterior(mode, halfWidth, 1.0, 0.0));
+            assertFalse(IronFloatTestShape.cameraInterior(mode, 0.0, 1.0, halfDepth));
+        }
+        assertFalse(IronFloatTestShape.cameraInterior(IronFloatTestShape.Mode.SOLID, 0.0, 1.0, 0.0));
     }
 
     @Test
