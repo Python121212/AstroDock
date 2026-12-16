@@ -84,10 +84,9 @@ public final class IronHandleBlock extends Block {
 
     @Override
     public BlockState rotate(final BlockState state, final Rotation rotation) {
-        if (rotation.ordinal() % 2 == 1) {
-            state = state.cycle(AXIS_ALONG_FIRST_COORDINATE);
-        }
-        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+        final BlockState rotated = rotation.ordinal() % 2 == 1
+                ? state.cycle(AXIS_ALONG_FIRST_COORDINATE) : state;
+        return rotated.setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
 
     @Override
