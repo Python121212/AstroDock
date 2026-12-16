@@ -125,7 +125,8 @@ public final class MechanicalBearingBlock extends Block implements EntityBlock, 
 
     private static final class PollingTicker implements BlockEntityTicker<BlockEntity> {
         @Override
-        public void tick(final Level level, final BlockPos pos, final BlockEntity blockEntity) {
+        public void tick(final Level level, final BlockPos pos, final BlockState state,
+                         final BlockEntity blockEntity) {
             if (level instanceof ServerLevel serverLevel
                     && blockEntity instanceof MechanicalBearingBlockEntity bearing) {
                 MechanicalBearing.poll(serverLevel, pos, bearing);
