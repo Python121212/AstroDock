@@ -7,8 +7,11 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 description='''
-A minimal NeoForge mod for Minecraft 1.21.1.
+Single-target or explicitly glued structure physics for Minecraft, powered by Sable. The assembler moves with its target; enclosed air adds water buoyancy. Includes an iron handhold, a redstone-driven mechanical bearing, and reusable small and large square iron buoyancy tests.
 '''
+
+[[mixins]]
+config="astrodock.mixins.json"
 
 [[dependencies.${mod_id}]]
 modId="neoforge"
@@ -22,4 +25,25 @@ modId="minecraft"
 type="required"
 versionRange="[1.21.1,1.21.2)"
 ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="sable"
+type="required"
+versionRange="[${sable_version},3.0.0)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="create"
+type="optional"
+versionRange="[6,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="tacz"
+type="optional"
+versionRange="[1.1,)"
+ordering="AFTER"
 side="BOTH"
