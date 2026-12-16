@@ -82,9 +82,17 @@ final class IronFloatTestShape {
                 && Math.abs(x) < mode.width() / 2 && Math.abs(z) < mode.depth() / 2;
     }
 
+    static boolean cameraInterior(final Mode mode, final double x, final double y, final double z) {
+        return isInterior(mode, (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+    }
+
     static boolean isShell(final Mode mode, final int x, final int y, final int z) {
         return y >= 0 && y < mode.height() && Math.abs(x) <= mode.width() / 2 && Math.abs(z) <= mode.depth() / 2
                 && (y == 0 || Math.abs(x) == mode.width() / 2 || Math.abs(z) == mode.depth() / 2);
+    }
+
+    static boolean isOcclusionCell(final Mode mode, final int x, final int y, final int z) {
+        return !mode.solid() && (isInterior(mode, x, y, z) || isShell(mode, x, y, z));
     }
 
     static Cell inlet(final Mode mode, final int x, final int y, final int z) {

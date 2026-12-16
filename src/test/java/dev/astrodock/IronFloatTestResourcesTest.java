@@ -71,6 +71,22 @@ class IronFloatTestResourcesTest {
         }
     }
 
+    @Test
+    void clientMixinForSableWaterFogIsRegistered() throws Exception {
+        final JsonObject mixins = resource("astrodock.mixins.json");
+        assertEquals("dev.astrodock.mixin", mixins.get("package").getAsString());
+        assertTrue(mixins.get("required").getAsBoolean());
+        assertEquals("JAVA_21", mixins.get("compatibilityLevel").getAsString());
+        assertEquals("CameraWaterFogMixin", mixins.getAsJsonArray("client").get(0).getAsString());
+        assertEquals(1, mixins.getAsJsonObject("injectors").get("defaultRequire").getAsInt());
+        try (InputStream stream = getClass().getResourceAsStream("/META-INF/neoforge.mods.toml")) {
+            assertNotNull(stream);
+            final String metadata = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(metadata.contains("[[mixins]]"));
+            assertTrue(metadata.contains("config=\"astrodock.mixins.json\""));
+        }
+    }
+
     private static JsonObject resource(final String path) {
         final InputStream stream = IronFloatTestResourcesTest.class.getResourceAsStream("/" + path);
         assertNotNull(stream, path);

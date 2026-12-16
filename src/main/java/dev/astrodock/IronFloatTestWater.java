@@ -1,9 +1,12 @@
 package dev.astrodock;
 
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.companion.math.Pose3d;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import dev.ryanhcode.sable.sublevel.water_occlusion.WaterOcclusionContainer;
 import dev.ryanhcode.sable.sublevel.water_occlusion.WaterOcclusionRegion;
@@ -87,10 +90,11 @@ public final class IronFloatTestWater {
                 return;
             }
             final BlockPos immutable = center.immutable();
-            if (previous != null && previous.mode() == mode && previous.center().equals(immutable)) {
+            if (previous != null && previous.mode() == mode && previous.center().equals(immutable)
+                    && container.getRegions().contains(previous.region())) {
                 return;
             }
-            if (previous != null) {
+            if (previous != null && container.getRegions().contains(previous.region())) {
                 container.removeRegion(previous.region());
             }
             if (regions == null) {
@@ -118,20 +122,59 @@ public final class IronFloatTestWater {
         }
     }
 
+    /** The fog renderer deliberately bypasses Sable's occlusion; only our dry interior should override it. */
+    public static boolean cameraInDryInterior(final Level level, final Vec3 position) {
+        if (level == null || position == null) {
+            return false;
+        }
+        synchronized (REGIONS) {
+            final Map<UUID, Region> regions = REGIONS.get(level);
+            if (regions == null || regions.isEmpty()) {
+                return false;
+            }
+            final SubLevelContainer container = SubLevelContainer.getContainer(level);
+            if (container == null) {
+                return false;
+            }
+            for (final Map.Entry<UUID, Region> entry : regions.entrySet()) {
+                final SubLevel body = container.getSubLevel(entry.getKey());
+                if (body == null || body.isRemoved()) {
+                    continue;
+                }
+                final Region region = entry.getValue();
+                final Pose3dc pose = body.logicalPose();
+                final Vec3 local = pose.transformPositionInverse(position);
+                final BlockPos center = region.center();
+                if (!IronFloatTestShape.cameraInterior(region.mode(), local.x - center.getX(), local.y - center.getY(),
+                        local.z - center.getZ())) {
+                    continue;
+                }
+                final BlockPos pos = BlockPos.containing(local);
+                final FluidState fluid = level.getFluidState(pos);
+                if (!fluid.is(FluidTags.WATER) || local.y - pos.getY() >= fluid.getHeight(level, pos) + EPSILON) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
     private static BoundedBitVolume3i volume(final IronFloatTestShape.Mode mode, final BlockPos center) {
         final int halfWidth = mode.width() / 2;
         final int halfDepth = mode.depth() / 2;
-        final int minX = center.getX() - halfWidth + 1;
-        final int maxX = center.getX() + halfWidth - 1;
-        final int minY = center.getY() + 1;
+        final int minX = center.getX() - halfWidth;
+        final int maxX = center.getX() + halfWidth;
+        final int minY = center.getY();
         final int maxY = center.getY() + mode.height() - 1;
-        final int minZ = center.getZ() - halfDepth + 1;
-        final int maxZ = center.getZ() + halfDepth - 1;
+        final int minZ = center.getZ() - halfDepth;
+        final int maxZ = center.getZ() + halfDepth;
         final BoundedBitVolume3i volume = new BoundedBitVolume3i(minX, minY, minZ, maxX, maxY, maxZ);
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 for (int y = minY; y <= maxY; y++) {
-                    volume.setOccupied(x, y, z, true);
+                    if (IronFloatTestShape.isOcclusionCell(mode, x - center.getX(), y - center.getY(), z - center.getZ())) {
+                        volume.setOccupied(x, y, z, true);
+                    }
                 }
             }
         }

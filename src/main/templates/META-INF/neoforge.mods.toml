@@ -10,6 +10,9 @@ description='''
 Single-target or explicitly glued structure physics for Minecraft, powered by Sable. The assembler moves with its target; enclosed air adds water buoyancy. Includes reusable small and large square iron buoyancy tests.
 '''
 
+[[mixins]]
+config="astrodock.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"
