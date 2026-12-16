@@ -62,6 +62,17 @@ repositories {
             includeGroup 'dev.ryanhcode.sable-companion'
         }
     }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
 }
 
 dependencies {
@@ -70,6 +81,11 @@ dependencies {
         transitive = false
     }
     compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}") {
+        transitive = false
+    }
+
+    // Compile-only hook for TACZ's bullet event; TACZ itself stays an optional runtime mod.
+    compileOnly("maven.modrinth:timeless-and-classics-zero:O2Pfsh6w") {
         transitive = false
     }
 

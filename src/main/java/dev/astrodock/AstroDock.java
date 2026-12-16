@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -88,6 +89,9 @@ public final class AstroDock {
         PhysicsAssemblerBodies.register();
         SuperGlueItem.register();
         IronHandleInteraction.register();
+        if (ModList.get().isLoaded("tacz")) {
+            TaczImpact.register();
+        }
     }
 
     public static ResourceLocation id(final String path) {
