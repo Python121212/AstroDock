@@ -27,7 +27,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void onLoad() {
+    public void onLoad() {
         super.onLoad();
         if (this.level instanceof ServerLevel serverLevel) {
             MechanicalBearing.onLoad(serverLevel, this.worldPosition);
