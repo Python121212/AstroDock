@@ -188,7 +188,14 @@ final class MechanicalBearing {
             capture(level, pos, facing, spin, payload);
         }
         final Vec3 anchor = faceWorld(level, pos, facing);
-        final double actual = angleOf(spin, new Quaterniond(payload.logicalPose().orientation()));
+        final Vector3d axis = new Vector3d(facing.getStepX(), facing.getStepY(), facing.getStepZ());
+        if (carrier != null) {
+            carrier.logicalPose().orientation().transform(axis);
+            axis.normalize();
+        }
+        final double actual = MechanicalBearingPhysics.unwrap(spin.lastAngle,
+                phase(new Quaterniond(payload.logicalPose().orientation()), axis));
+        spin.lastAngle = actual;
         if (spin.powered) {
             spin.desired = MechanicalBearingPhysics.advance(spin.desired, timeStep);
             spin.settled = false;
@@ -196,18 +203,16 @@ final class MechanicalBearing {
             spin.desired = MechanicalBearingPhysics.settleTarget(actual);
             spin.settled = MechanicalBearingPhysics.settled(actual, spin.desired);
         }
-        final Vector3d axis = new Vector3d(facing.getStepX(), facing.getStepY(), facing.getStepZ());
-        if (carrier != null) {
-            carrier.logicalPose().orientation().transform(axis);
-            axis.normalize();
-        }
         // Recreated every physics tick so a moving carrier keeps the hinge on the current face point.
         releaseJoint(spin);
         final Vector3d localAnchor = JOMLConversion.toJOML(payload.logicalPose().transformPositionInverse(anchor));
         spin.joint = physics.getPipeline().addConstraint(null, payload,
                 new RotaryConstraintConfiguration(JOMLConversion.toJOML(anchor), localAnchor, axis, spin.localAxis));
         if (spin.joint != null) {
-            spin.joint.setMotor(ConstraintJointAxis.ANGULAR_X, spin.desired - actual,
+            // The joint's own angle zero matches the captured axis frames, so the motor target is the
+            // absolute spin angle itself; subtracting the measured angle here would alternate every tick
+            // and whip the payload back and forth.
+            spin.joint.setMotor(ConstraintJointAxis.ANGULAR_X, spin.desired,
                     MechanicalBearingPhysics.STIFFNESS, MechanicalBearingPhysics.DAMPING, true,
                     MechanicalBearingPhysics.MAX_FORCE);
         }
@@ -249,23 +254,25 @@ final class MechanicalBearing {
             carrier.logicalPose().orientation().transform(axis);
             axis.normalize();
         }
+        final Quaterniond orientation = new Quaterniond(payload.logicalPose().orientation());
+        // Sync the ramp to the payload's current spin phase so a capture never snaps it.
+        final double phase = phase(orientation, axis);
         spin.payloadId = payload.getUniqueId();
-        spin.startOrientation = new Quaterniond(payload.logicalPose().orientation());
-        spin.localAxis = new Quaterniond(spin.startOrientation).invert().transform(axis);
-        spin.desired = 0.0;
-        spin.lastAngle = 0.0;
+        spin.localAxis = orientation.invert().transform(axis);
+        spin.lastAngle = phase;
+        spin.desired = phase;
         spin.settled = false;
     }
 
-    /** Continuous spin angle of the payload around the captured axis, in radians since capture. */
-    private static double angleOf(final Spin spin, final Quaterniond current) {
-        final Quaterniond relative = new Quaterniond(spin.startOrientation).invert().mul(current);
-        final double sinHalf = relative.x * spin.localAxis.x + relative.y * spin.localAxis.y
-                + relative.z * spin.localAxis.z;
-        final double raw = 2.0 * Math.atan2(sinHalf, relative.w);
-        final double delta = raw - spin.lastAngle;
-        spin.lastAngle += delta - Math.rint(delta / (2.0 * Math.PI)) * (2.0 * Math.PI);
-        return spin.lastAngle;
+    /** Spin phase of the payload around the axis, in radians, canonicalised against quaternion sign. */
+    private static double phase(final Quaterniond orientation, final Vector3d axis) {
+        double sinHalf = orientation.x * axis.x + orientation.y * axis.y + orientation.z * axis.z;
+        double w = orientation.w;
+        if (w < 0.0) {
+            sinHalf = -sinHalf;
+            w = -w;
+        }
+        return 2.0 * Math.atan2(sinHalf, w);
     }
 
     private static ServerSubLevel assemblePayload(final ServerLevel level, final ServerSubLevelContainer container,
@@ -284,7 +291,8 @@ final class MechanicalBearing {
                 ? new SuperGlueRegions.Gather(List.of(SuperGlueData.point(anchor)), false)
                 : regions.gather(SuperGlueData.point(anchor), point -> {
                     final BlockPos blockPos = SuperGlueData.pos(point);
-                    return PhysicsAssemblerBlockEntity.isGlueable(level, blockPos, level.getBlockState(blockPos));
+                    return PhysicsAssemblerBlockEntity.isGlueable(level, blockPos, level.getBlockState(blockPos))
+                            && Sable.HELPER.getContaining(level, blockPos) == null;
                 }, SuperGlueRegions.MAX_ASSEMBLY_BLOCKS - 1);
         if (gathered.tooLarge()) {
             return null;
@@ -353,7 +361,6 @@ final class MechanicalBearing {
         private double desired;
         private double lastAngle;
         private UUID payloadId;
-        private Quaterniond startOrientation = new Quaterniond();
         private Vector3d localAxis = new Vector3d(0.0, 1.0, 0.0);
         private PhysicsConstraintHandle joint;
     }

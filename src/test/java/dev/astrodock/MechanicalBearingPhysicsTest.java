@@ -41,4 +41,26 @@ class MechanicalBearingPhysicsTest {
         assertTrue(MechanicalBearingPhysics.settled(Math.PI, Math.PI + 0.001));
         assertFalse(MechanicalBearingPhysics.settled(Math.PI, Math.PI + 0.1));
     }
+
+    @Test
+    void unwrapContinuesAcrossTheWrapPoint() {
+        final double previous = Math.PI - 0.05;
+        final double raw = -Math.PI + 0.05;
+        assertEquals(previous + 0.10, MechanicalBearingPhysics.unwrap(previous, raw), 1.0E-9);
+    }
+
+    @Test
+    void unwrapAbsorbsQuaternionSignFlips() {
+        // A sign flip reads as a spurious half turn; the branch closest to the previous angle must win.
+        final double previous = 1.0;
+        assertEquals(previous + 0.05, MechanicalBearingPhysics.unwrap(previous, 1.05 + Math.PI), 1.0E-9);
+        assertEquals(previous + 0.05, MechanicalBearingPhysics.unwrap(previous, 1.05 - Math.PI), 1.0E-9);
+    }
+
+    @Test
+    void unwrapKeepsNormalStepsIntact() {
+        assertEquals(2.05, MechanicalBearingPhysics.unwrap(2.0, 2.05), 1.0E-9);
+        assertEquals(-2.05, MechanicalBearingPhysics.unwrap(-2.0, -2.05), 1.0E-9);
+        assertEquals(0.0, MechanicalBearingPhysics.unwrap(0.0, 0.0), 1.0E-9);
+    }
 }

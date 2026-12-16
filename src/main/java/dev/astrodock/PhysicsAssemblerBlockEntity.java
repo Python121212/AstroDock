@@ -97,7 +97,10 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
                 ? new SuperGlueRegions.Gather(List.of(SuperGlueData.point(target)), false)
                 : regions.gather(SuperGlueData.point(target), point -> {
                     final BlockPos pos = SuperGlueData.pos(point);
-                    return isGlueable(level, pos, level.getBlockState(pos));
+                    // Glued members that already live in another body stay where they are; moving them
+                    // is impossible and their storage coordinates would blow up the assembly bounds.
+                    return isGlueable(level, pos, level.getBlockState(pos))
+                            && Sable.HELPER.getContaining(level, pos) == null;
                 }, MAX_RESTORE_BLOCKS - 1);
         if (gathered.tooLarge()) {
             return Result.TOO_LARGE;
