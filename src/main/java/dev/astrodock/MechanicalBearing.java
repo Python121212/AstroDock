@@ -38,6 +38,8 @@ import org.joml.Vector3d;
  */
 final class MechanicalBearing {
     private static final Map<ServerLevel, Map<BlockPos, Spin>> ACTIVE = new WeakHashMap<>();
+    /** Failed starts back off so a permanently invalid face does not re-gather glue every tick. */
+    private static final long START_COOLDOWN = 20L;
 
     private MechanicalBearing() {
     }
@@ -98,6 +100,9 @@ final class MechanicalBearing {
     private static void start(final ServerLevel level, final BlockPos pos) {
         if (!level.isLoaded(pos) || !(level.getBlockState(pos).getBlock() instanceof MechanicalBearingBlock)) {
             return;
+        }
+        if (level.getBlockEntity(pos) instanceof MechanicalBearingBlockEntity bearing) {
+            bearing.lastStartAttempt = level.getGameTime();
         }
         final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null) {
@@ -283,10 +288,40 @@ final class MechanicalBearing {
         return 2.0 * Math.atan2(sinHalf, w);
     }
 
+    /**
+     * Starts the spin when a payload appears while the bearing is powered. World-side changes never
+     * reach a bearing that lives inside a body (its block sits in plot storage), so the block entity
+     * polls instead of relying on neighborChanged.
+     */
+    static void poll(final ServerLevel level, final BlockPos pos, final MechanicalBearingBlockEntity bearing) {
+        if (isSpinning(level, pos)) {
+            return;
+        }
+        final boolean inBody = Sable.HELPER.getContaining(level, pos) != null;
+        final boolean signal = inBody ? bearing.isPowered() : level.hasNeighborSignal(pos);
+        if (!inBody && bearing.isPowered() != signal) {
+            bearing.setPowered(signal);
+        }
+        if (!signal) {
+            return;
+        }
+        if (level.getGameTime() - bearing.lastStartAttempt < START_COOLDOWN) {
+            return;
+        }
+        requestStart(level, pos);
+    }
+
+    static boolean isSpinning(final ServerLevel level, final BlockPos pos) {
+        final Map<BlockPos, Spin> spins = ACTIVE.get(level);
+        return spins != null && spins.containsKey(pos);
+    }
+
     private static ServerSubLevel assemblePayload(final ServerLevel level, final ServerSubLevelContainer container,
                                                   final BlockPos pos, final Direction facing) {
-        // Assembly only ever starts from world blocks; the storage-adjacent face block is the anchor.
-        final BlockPos anchor = pos.relative(facing);
+        // Assembly only ever starts from world blocks: the anchor is the face position in world space,
+        // which for a bearing inside a body goes through the carrier pose (storage coordinates would
+        // point at an unrelated storage neighbour instead of the block sitting on the rendered face).
+        final BlockPos anchor = BlockPos.containing(faceWorld(level, pos, facing));
         final BlockState anchorState = level.getBlockState(anchor);
         if (anchorState.isAir() || Sable.HELPER.getContaining(level, anchor) != null
                 || !PhysicsAssemblerBlockEntity.isValidTarget(level, anchor, anchorState)) {
