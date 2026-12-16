@@ -197,7 +197,6 @@ final class MechanicalBearing {
                 phase(new Quaterniond(payload.logicalPose().orientation()), axis));
         spin.lastAngle = actual;
         if (spin.powered) {
-            spin.desired = MechanicalBearingPhysics.advance(spin.desired, timeStep);
             spin.settled = false;
         } else if (!spin.settled) {
             spin.desired = MechanicalBearingPhysics.settleTarget(actual);
@@ -208,11 +207,20 @@ final class MechanicalBearing {
         final Vector3d localAnchor = JOMLConversion.toJOML(payload.logicalPose().transformPositionInverse(anchor));
         spin.joint = physics.getPipeline().addConstraint(null, payload,
                 new RotaryConstraintConfiguration(JOMLConversion.toJOML(anchor), localAnchor, axis, spin.localAxis));
-        if (spin.joint != null) {
-            // The joint's own angle zero matches the captured axis frames, so the motor target is the
-            // absolute spin angle itself; subtracting the measured angle here would alternate every tick
-            // and whip the payload back and forth.
-            spin.joint.setMotor(ConstraintJointAxis.ANGULAR_X, spin.desired,
+        if (spin.joint == null) {
+            return;
+        }
+        if (spin.powered) {
+            // Drive the spin by pinning the hinge-axis angular velocity: a position motor cannot track
+            // a target that keeps growing past ±pi (its half-sine error folds and whips the payload).
+            final Vector3d omega = physics.getPipeline().getAngularVelocity(payload, new Vector3d());
+            final double correction = MechanicalBearingPhysics.SPIN_SPEED - omega.dot(axis);
+            physics.getPipeline().addLinearAndAngularVelocity(payload, new Vector3d(),
+                    new Vector3d(axis).mul(correction));
+        } else {
+            // The position motor only runs while settling/holding: its target always stays inside the
+            // principal ±pi range, where the half-sine error is unambiguous.
+            spin.joint.setMotor(ConstraintJointAxis.ANGULAR_X, MechanicalBearingPhysics.principal(spin.desired),
                     MechanicalBearingPhysics.STIFFNESS, MechanicalBearingPhysics.DAMPING, true,
                     MechanicalBearingPhysics.MAX_FORCE);
         }

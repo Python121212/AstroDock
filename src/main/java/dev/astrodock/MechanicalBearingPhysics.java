@@ -34,19 +34,24 @@ public final class MechanicalBearingPhysics {
      * handled by the same closest-branch choice.
      */
     public static double unwrap(final double previous, final double raw) {
-        double bestDelta = wrapPi(raw - previous);
-        final double flipped = wrapPi(raw + Math.PI - previous);
+        double bestDelta = principal(raw - previous);
+        final double flipped = principal(raw + Math.PI - previous);
         if (Math.abs(flipped) < Math.abs(bestDelta)) {
             bestDelta = flipped;
         }
-        final double flippedBack = wrapPi(raw - Math.PI - previous);
+        final double flippedBack = principal(raw - Math.PI - previous);
         if (Math.abs(flippedBack) < Math.abs(bestDelta)) {
             bestDelta = flippedBack;
         }
         return previous + bestDelta;
     }
 
-    private static double wrapPi(final double delta) {
-        return delta - Math.rint(delta / (2.0 * Math.PI)) * (2.0 * Math.PI);
+    /**
+     * Wraps an angle into the principal range a revolute joint motor can address. The motor measures
+     * its error in half-sine space, which folds for targets beyond ±π, so settle targets must be
+     * brought back into range before they are handed to the motor.
+     */
+    public static double principal(final double angle) {
+        return angle - Math.rint(angle / (2.0 * Math.PI)) * (2.0 * Math.PI);
     }
 }
