@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -33,6 +34,13 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         super.onLoad();
         if (this.level instanceof ServerLevel serverLevel) {
             MechanicalBearing.onLoad(serverLevel, this.worldPosition);
+        }
+    }
+
+    /** Game-tick entry point from the block's ticker; see {@link MechanicalBearing#poll}. */
+    static void serverTick(final Level level, final BlockPos pos, final MechanicalBearingBlockEntity bearing) {
+        if (level instanceof ServerLevel serverLevel) {
+            MechanicalBearing.poll(serverLevel, pos, bearing);
         }
     }
 

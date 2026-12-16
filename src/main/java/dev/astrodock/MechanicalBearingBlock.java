@@ -118,11 +118,7 @@ public final class MechanicalBearingBlock extends Block implements EntityBlock, 
         if (level.isClientSide) {
             return null;
         }
-        return (tickerLevel, pos, blockEntity) -> {
-            if (tickerLevel instanceof ServerLevel serverLevel
-                    && blockEntity instanceof MechanicalBearingBlockEntity bearing) {
-                MechanicalBearing.poll(serverLevel, pos, bearing);
-            }
-        };
+        return createTickerHelper(type, AstroDock.MECHANICAL_BEARING_ENTITY.get(),
+                MechanicalBearingBlockEntity::serverTick);
     }
 }
