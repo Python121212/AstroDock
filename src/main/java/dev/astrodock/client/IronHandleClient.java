@@ -137,6 +137,10 @@ public final class IronHandleClient {
             return false;
         }
         final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.screen != null) {
+            // A screen opened during the hold; let it scroll and release on the next tick.
+            return false;
+        }
         if (minecraft.player == null || event.getScrollDeltaY() == 0.0) {
             return true;
         }

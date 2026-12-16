@@ -143,7 +143,7 @@ public final class AstroDockClient {
             event.setCanceled(true);
             return;
         }
-        if (interaction == null) {
+        if (interaction == null || Minecraft.getInstance().screen != null) {
             return;
         }
         if (event.getScrollDeltaY() != 0.0) {

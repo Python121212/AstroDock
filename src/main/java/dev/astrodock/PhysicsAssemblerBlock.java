@@ -13,8 +13,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -203,6 +206,9 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock, B
     @Override
     protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos,
                                                  final Player player, final BlockHitResult hit) {
+        if (CreateCompat.matches(registryId(player.getMainHandItem()), CreateCompat.WRENCH) && player.mayBuild()) {
+            return wrench(state, level, pos, player, hit);
+        }
         if (player.isSecondaryUseActive() || SuperGlueItem.activeHand(player) != null) {
             return InteractionResult.PASS;
         }
@@ -216,6 +222,10 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock, B
     protected ItemInteractionResult useItemOn(final ItemStack stack, final BlockState state, final Level level,
                                               final BlockPos pos, final Player player, final InteractionHand hand,
                                               final BlockHitResult hit) {
+        if (CreateCompat.matches(registryId(stack), CreateCompat.WRENCH)) {
+            // Funnel into useWithoutItem so every interaction path reaches the wrench behaviour.
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
         if (player.isSecondaryUseActive() || stack.getItem() instanceof SuperGlueItem) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -223,6 +233,43 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock, B
             clientInteraction.accept(pos.immutable());
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private static String registryId(final ItemStack stack) {
+        return String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+    }
+
+    /** Create's wrench turns the suction around the clicked face; sneaking removes the assembler instead. */
+    private static InteractionResult wrench(final BlockState state, final Level level, final BlockPos pos,
+                                            final Player player, final BlockHitResult hit) {
+        if (player.isSecondaryUseActive()) {
+            if (!level.isClientSide) {
+                level.destroyBlock(pos, true);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+        final Direction face = hit.getDirection();
+        final Direction facing = state.getValue(FACING);
+        final BlockState rotated;
+        boolean changed = true;
+        if (facing.getAxis() == face.getAxis()) {
+            if (facing.getAxis().isVertical()) {
+                rotated = state.setValue(ORIENTATION, state.getValue(ORIENTATION).getClockWise(face.getAxis()));
+            } else {
+                // A horizontal suction already points along its own axis; there is nothing to turn.
+                rotated = state;
+                changed = false;
+            }
+        } else {
+            final Direction turned = facing.getClockWise(face.getAxis());
+            rotated = state.setValue(FACING, turned)
+                    .setValue(ORIENTATION, turned.getAxis().isVertical() ? state.getValue(ORIENTATION) : turned);
+        }
+        if (changed && !level.isClientSide) {
+            level.setBlock(pos, rotated, Block.UPDATE_ALL);
+            level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7F, 1.4F);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
