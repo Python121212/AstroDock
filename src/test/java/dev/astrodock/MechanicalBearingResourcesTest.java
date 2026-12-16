@@ -46,7 +46,8 @@ class MechanicalBearingResourcesTest {
     void languagesNameTheBearing() throws Exception {
         for (final String language : new String[] {"en_us", "ja_jp"}) {
             final String lang = read("assets/astrodock/lang/" + language + ".json");
-            assertTrue(lang.contains("\"block." + BLOCK + "\""), language);
+            assertTrue(lang.contains("\"block.astrodock.mechanical_bearing\""), language);
+            assertTrue(lang.contains("\"item.astrodock.mechanical_bearing\""), language);
             assertTrue(lang.contains("tooltip.astrodock.mechanical_bearing.power"), language);
             assertTrue(lang.contains("tooltip.astrodock.mechanical_bearing.physical"), language);
         }
