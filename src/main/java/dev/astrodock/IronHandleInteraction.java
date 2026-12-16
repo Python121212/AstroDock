@@ -22,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -40,7 +41,15 @@ public final class IronHandleInteraction {
         NeoForge.EVENT_BUS.addListener(IronHandleInteraction::logout);
         NeoForge.EVENT_BUS.addListener(IronHandleInteraction::login);
         NeoForge.EVENT_BUS.addListener(IronHandleInteraction::dimensionChanged);
+        NeoForge.EVENT_BUS.addListener(IronHandleInteraction::incomingDamage);
         SableEventPlatform.INSTANCE.onPhysicsTick(IronHandleInteraction::physicsTick);
+    }
+
+    /** Getting hurt while hanging on or carrying through a handle lets go, so gunshots knock players off. */
+    private static void incomingDamage(final LivingIncomingDamageEvent event) {
+        if (event.getAmount() > 0.0F && event.getEntity() instanceof ServerPlayer player) {
+            release(player.getUUID());
+        }
     }
 
     public static boolean isHeld(final Level level, final BlockPos pos) {
