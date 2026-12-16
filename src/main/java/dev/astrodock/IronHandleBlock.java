@@ -5,6 +5,9 @@ import dev.ryanhcode.sable.Sable;
 import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -45,8 +48,16 @@ public final class IronHandleBlock extends Block {
     }
 
     public static boolean canInteract(final Player player) {
-        return !player.isSpectator() && player.isAlive() && player.getMainHandItem().isEmpty()
-                && SuperGlueItem.activeHand(player) == null;
+        if (player.isSpectator() || !player.isAlive() || SuperGlueItem.activeHand(player) != null) {
+            return false;
+        }
+        final ItemStack main = player.getMainHandItem();
+        // Create's Extendo Grip extends the vanilla reach attribute, so a grab stays possible while holding it.
+        return main.isEmpty() || CreateCompat.matches(registryId(main), CreateCompat.EXTENDO_GRIP);
+    }
+
+    private static String registryId(final ItemStack stack) {
+        return String.valueOf(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
 
     public static Vec3 grabCenter(final BlockPos pos, final BlockState state) {
@@ -125,6 +136,9 @@ public final class IronHandleBlock extends Block {
     @Override
     protected InteractionResult useWithoutItem(final BlockState state, final Level level, final BlockPos pos,
                                                  final Player player, final BlockHitResult hit) {
+        if (CreateCompat.matches(registryId(player.getMainHandItem()), CreateCompat.WRENCH) && player.mayBuild()) {
+            return wrench(state, level, pos, player, hit);
+        }
         if (!canInteract(player)) {
             return InteractionResult.PASS;
         }
@@ -138,13 +152,48 @@ public final class IronHandleBlock extends Block {
     protected ItemInteractionResult useItemOn(final ItemStack stack, final BlockState state, final Level level,
                                               final BlockPos pos, final Player player, final InteractionHand hand,
                                               final BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND || !canInteract(player)) {
+        if (hand != InteractionHand.MAIN_HAND) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (CreateCompat.matches(registryId(stack), CreateCompat.WRENCH)) {
+            // Funnel into useWithoutItem so every interaction path reaches the wrench behaviour.
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (!canInteract(player)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (level.isClientSide) {
             clientInteraction.accept(pos.immutable(), player.isSecondaryUseActive());
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** Create's wrench rotates around the clicked face; sneaking removes the handle instead. */
+    private static InteractionResult wrench(final BlockState state, final Level level, final BlockPos pos,
+                                            final Player player, final BlockHitResult hit) {
+        if (player.isSecondaryUseActive()) {
+            if (!level.isClientSide) {
+                level.destroyBlock(pos, true);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+        final Direction face = hit.getDirection();
+        final Direction facing = state.getValue(FACING);
+        final BlockState rotated;
+        if (facing.getAxis() == face.getAxis()) {
+            rotated = state.cycle(AXIS_ALONG_FIRST_COORDINATE);
+        } else {
+            final BlockState turned = state.setValue(FACING, facing.getClockWise(face.getAxis()));
+            rotated = face.getAxis() == Direction.Axis.Y ? turned.cycle(AXIS_ALONG_FIRST_COORDINATE) : turned;
+        }
+        if (!rotated.canSurvive(level, pos)) {
+            return InteractionResult.PASS;
+        }
+        if (!level.isClientSide) {
+            level.setBlock(pos, rotated, Block.UPDATE_ALL);
+            level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.7F, 1.4F);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
