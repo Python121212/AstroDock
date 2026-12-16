@@ -214,7 +214,7 @@ final class MechanicalBearing {
             // Drive the spin by pinning the hinge-axis angular velocity: a position motor cannot track
             // a target that keeps growing past ±pi (its half-sine error folds and whips the payload).
             final Vector3d omega = physics.getPipeline().getAngularVelocity(payload, new Vector3d());
-            final double correction = MechanicalBearingPhysics.ROTATION_SPEED_PER_SECOND - omega.dot(axis);
+            final double correction = MechanicalBearingPhysics.SPIN_SPEED - omega.dot(axis);
             physics.getPipeline().addLinearAndAngularVelocity(payload, new Vector3d(),
                     new Vector3d(axis).mul(correction));
         } else {
