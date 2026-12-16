@@ -115,12 +115,14 @@ public final class MechanicalBearingBlock extends Block implements EntityBlock, 
                                                                  final BlockEntityType<T> type) {
         // A physicalized bearing only sees its storage position: world-side placements never reach it
         // through neighborChanged, so the block entity polls for a payload to spin.
-        return level.isClientSide ? null
-                : (tickerLevel, pos, blockEntity) -> {
-                    if (tickerLevel instanceof ServerLevel serverLevel
-                            && blockEntity instanceof MechanicalBearingBlockEntity bearing) {
-                        MechanicalBearing.poll(serverLevel, pos, bearing);
-                    }
-                };
+        if (level.isClientSide) {
+            return null;
+        }
+        return (tickerLevel, pos, blockEntity) -> {
+            if (tickerLevel instanceof ServerLevel serverLevel
+                    && blockEntity instanceof MechanicalBearingBlockEntity bearing) {
+                MechanicalBearing.poll(serverLevel, pos, bearing);
+            }
+        };
     }
 }
