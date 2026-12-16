@@ -486,7 +486,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
                 ? state.getValue(PhysicsAssemblerBlock.FACING) : Direction.NORTH;
     }
 
-    private Snapshot snapshot(final ServerLevel level, final BlockPos pos) {
+    static Snapshot snapshot(final ServerLevel level, final BlockPos pos) {
         final BlockState state = level.getBlockState(pos);
         if (state.isAir()) {
             return null;
@@ -506,19 +506,19 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         }
     }
 
-    private void restoreSnapshot(final ServerLevel level, final BlockPos pos, final Snapshot snapshot) {
+    static void restoreSnapshot(final ServerLevel level, final BlockPos pos, final Snapshot snapshot) {
         if (snapshot == null) {
             return;
         }
-        if (this.canRestore(level, pos)) {
+        if (canRestore(level, pos)) {
             level.setBlock(pos, snapshot.state(), Block.UPDATE_ALL);
         }
         if (level.getBlockState(pos).equals(snapshot.state())) {
-            this.restoreEntityData(level, pos, snapshot.data());
+            restoreEntityData(level, pos, snapshot.data());
         }
     }
 
-    private void restoreEntityData(final ServerLevel level, final BlockPos pos, final CompoundTag data) {
+    static void restoreEntityData(final ServerLevel level, final BlockPos pos, final CompoundTag data) {
         if (data == null) {
             return;
         }
@@ -531,7 +531,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         }
     }
 
-    private boolean canRestore(final ServerLevel level, final BlockPos destination) {
+    static boolean canRestore(final ServerLevel level, final BlockPos destination) {
         return destination.getY() >= level.getMinBuildHeight()
                 && destination.getY() < level.getMaxBuildHeight()
                 && level.isLoaded(destination)
@@ -539,7 +539,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
                 && level.getBlockState(destination).isAir();
     }
 
-    private static BoundingBox3i bounds(final List<BlockPos> positions) {
+    static BoundingBox3i bounds(final List<BlockPos> positions) {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
@@ -557,7 +557,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         return new BoundingBox3i(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    private static long volume(final BoundingBox3ic box) {
+    static long volume(final BoundingBox3ic box) {
         final long width = (long) box.maxX() - box.minX() + 1;
         final long height = (long) box.maxY() - box.minY() + 1;
         final long depth = (long) box.maxZ() - box.minZ() + 1;
@@ -669,7 +669,7 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
                 : null;
     }
 
-    private record Snapshot(BlockPos source, BlockState state, CompoundTag data) {}
+    record Snapshot(BlockPos source, BlockState state, CompoundTag data) {}
 
     private record Move(Snapshot snapshot, BlockPos destination) {}
 

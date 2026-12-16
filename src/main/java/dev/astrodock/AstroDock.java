@@ -60,9 +60,22 @@ public final class AstroDock {
     public static final DeferredHolder<Item, IronHandleItem> IRON_HANDLE_ITEM = ITEMS.register(
             "iron_handle", () -> new IronHandleItem(IRON_HANDLE.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Block, MechanicalBearingBlock> MECHANICAL_BEARING = BLOCKS.register(
+            "mechanical_bearing", () -> new MechanicalBearingBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(2.5F, 6.0F)
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredHolder<Item, MechanicalBearingItem> MECHANICAL_BEARING_ITEM = ITEMS.register(
+            "mechanical_bearing", () -> new MechanicalBearingItem(MECHANICAL_BEARING.get(), new Item.Properties()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_ENTITY =
             BLOCK_ENTITY_TYPES.register("physics_assembler", () -> BlockEntityType.Builder.of(
                     PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MechanicalBearingBlockEntity>> MECHANICAL_BEARING_ENTITY =
+            BLOCK_ENTITY_TYPES.register("mechanical_bearing", () -> BlockEntityType.Builder.of(
+                    MechanicalBearingBlockEntity::new, MECHANICAL_BEARING.get()).build(null));
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_TABS.register(
             "astrodock", () -> CreativeModeTab.builder()
@@ -72,6 +85,7 @@ public final class AstroDock {
                         output.accept(PHYSICS_ASSEMBLER_ITEM.get());
                         output.accept(SUPER_GLUE.get());
                         output.accept(IRON_HANDLE_ITEM.get());
+                        output.accept(MECHANICAL_BEARING_ITEM.get());
                         output.accept(IRON_FLOAT_TEST.get());
                     })
                     .build());
@@ -89,6 +103,7 @@ public final class AstroDock {
         PhysicsAssemblerBodies.register();
         SuperGlueItem.register();
         IronHandleInteraction.register();
+        MechanicalBearing.register();
         if (ModList.get().isLoaded("tacz")) {
             TaczImpact.register();
         }
@@ -102,6 +117,7 @@ public final class AstroDock {
         if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
             event.accept(PHYSICS_ASSEMBLER_ITEM.get());
             event.accept(IRON_HANDLE_ITEM.get());
+            event.accept(MECHANICAL_BEARING_ITEM.get());
         }
         if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(IRON_HANDLE_ITEM.get());

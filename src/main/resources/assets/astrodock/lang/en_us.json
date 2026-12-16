@@ -49,5 +49,9 @@
   "item.astrodock.iron_handle": "Iron Handle",
   "tooltip.astrodock.iron_handle.hold": "Hold right-click with an empty hand to pull yourself toward the handle.",
   "tooltip.astrodock.iron_handle.move": "Sneak + hold right-click to move a physical object; scroll to adjust distance.",
-  "tooltip.astrodock.iron_handle.release": "Release right-click to let go."
+  "tooltip.astrodock.iron_handle.release": "Release right-click to let go.",
+  "block.astrodock.mechanical_bearing": "Mechanical Bearing",
+  "item.astrodock.mechanical_bearing": "Mechanical Bearing",
+  "tooltip.astrodock.mechanical_bearing.power": "Redstone power spins the block on its face at 90 degrees per second.",
+  "tooltip.astrodock.mechanical_bearing.physical": "The bearing itself can be physicalized; do not glue it into its own payload."
 }

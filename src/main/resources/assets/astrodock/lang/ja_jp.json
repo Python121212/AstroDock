@@ -49,5 +49,9 @@
   "item.astrodock.iron_handle": "Iron Handle",
   "tooltip.astrodock.iron_handle.hold": "素手で右クリック長押し：ハンドルへ自分が引き寄せられます。",
   "tooltip.astrodock.iron_handle.move": "スニーク＋右クリック長押し：物理化した物体を運べます。ホイールで距離を調整。",
-  "tooltip.astrodock.iron_handle.release": "右クリックを離すと解除します。"
+  "tooltip.astrodock.iron_handle.release": "右クリックを離すと解除します。",
+  "block.astrodock.mechanical_bearing": "Mechanical Bearing",
+  "item.astrodock.mechanical_bearing": "Mechanical Bearing",
+  "tooltip.astrodock.mechanical_bearing.power": "レッドストーンの力で、面に接したブロックを毎秒90度回転させます。",
+  "tooltip.astrodock.mechanical_bearing.physical": "ベアリング自体も物理化できます。荷と一緒には接着しないでください。"
 }
