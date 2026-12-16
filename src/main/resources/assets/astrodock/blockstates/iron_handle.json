@@ -1,0 +1,40 @@
+{
+  "variants": {
+    "axis_along_first=false,facing=down": {
+      "model": "astrodock:block/iron_handle_down_false"
+    },
+    "axis_along_first=false,facing=east": {
+      "model": "astrodock:block/iron_handle_east_false"
+    },
+    "axis_along_first=false,facing=north": {
+      "model": "astrodock:block/iron_handle_north_false"
+    },
+    "axis_along_first=false,facing=south": {
+      "model": "astrodock:block/iron_handle_south_false"
+    },
+    "axis_along_first=false,facing=up": {
+      "model": "astrodock:block/iron_handle"
+    },
+    "axis_along_first=false,facing=west": {
+      "model": "astrodock:block/iron_handle_west_false"
+    },
+    "axis_along_first=true,facing=down": {
+      "model": "astrodock:block/iron_handle_down_true"
+    },
+    "axis_along_first=true,facing=east": {
+      "model": "astrodock:block/iron_handle_east_true"
+    },
+    "axis_along_first=true,facing=north": {
+      "model": "astrodock:block/iron_handle_north_true"
+    },
+    "axis_along_first=true,facing=south": {
+      "model": "astrodock:block/iron_handle_south_true"
+    },
+    "axis_along_first=true,facing=up": {
+      "model": "astrodock:block/iron_handle_up_true"
+    },
+    "axis_along_first=true,facing=west": {
+      "model": "astrodock:block/iron_handle_west_true"
+    }
+  }
+}
