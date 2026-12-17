@@ -58,7 +58,7 @@ class MechanicalBearingResourcesTest {
         final String readme = Files.readString(Path.of("README.md"), StandardCharsets.UTF_8);
         assertTrue(readme.contains("## Mechanical Bearing"), "README has a bearing section");
         assertTrue(readme.contains("レッドストーン"), "README documents redstone power");
-        assertTrue(readme.contains("astrodock-1.12.4.jar"), "README names the current build output");
+        assertTrue(readme.contains("astrodock-1.12.5.jar"), "README names the current build output");
     }
 
     @Test
