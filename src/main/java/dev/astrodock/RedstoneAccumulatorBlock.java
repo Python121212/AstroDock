@@ -16,6 +16,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -38,7 +39,7 @@ import org.joml.Vector3f;
  * and scroll-value APIs are replaced by plain redstone interaction: use to
  * invert, sneak-use to cycle the change interval.
  */
-public class RedstoneAccumulatorBlock extends HorizontalDirectionalBlock {
+public class RedstoneAccumulatorBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final MapCodec<RedstoneAccumulatorBlock> CODEC = simpleCodec(RedstoneAccumulatorBlock::new);
     public static final BooleanProperty POWERING = BooleanProperty.create("powering");
     public static final BooleanProperty SIDE_POWERED = BooleanProperty.create("side_powered");
@@ -73,8 +74,8 @@ public class RedstoneAccumulatorBlock extends HorizontalDirectionalBlock {
         final Direction facing = state.getValue(FACING).getOpposite();
         final BlockPos offset = pos.relative(facing.getOpposite());
 
-        final BlockPos leftSide = pos.relative(facing.getCounterClockWise().getNormal());
-        final BlockPos rightSide = pos.relative(facing.getClockWise().getNormal());
+        final BlockPos leftSide = pos.offset(facing.getCounterClockWise().getNormal());
+        final BlockPos rightSide = pos.offset(facing.getClockWise().getNormal());
 
         final boolean leftSignal = level.getSignal(leftSide, facing.getClockWise().getOpposite()) > 0;
         final boolean rightSignal = level.getSignal(rightSide, facing.getCounterClockWise().getOpposite()) > 0;

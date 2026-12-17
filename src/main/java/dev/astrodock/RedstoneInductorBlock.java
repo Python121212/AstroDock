@@ -15,6 +15,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RedStoneWireBlock;
@@ -38,7 +39,7 @@ import org.joml.Vector3f;
  * interval. Create's diode base class and scroll panel are replaced with plain
  * redstone: use to invert, sneak-use to cycle the interval (0 = instant copy).
  */
-public class RedstoneInductorBlock extends HorizontalDirectionalBlock {
+public class RedstoneInductorBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final MapCodec<RedstoneInductorBlock> CODEC = simpleCodec(RedstoneInductorBlock::new);
     public static final BooleanProperty INVERTED = BooleanProperty.create("inverted");
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
