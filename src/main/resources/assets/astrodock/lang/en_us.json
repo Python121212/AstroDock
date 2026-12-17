@@ -53,5 +53,9 @@
   "block.astrodock.mechanical_bearing": "Mechanical Bearing",
   "item.astrodock.mechanical_bearing": "Mechanical Bearing",
   "tooltip.astrodock.mechanical_bearing.power": "Redstone power spins the block on its face at 90 degrees per second.",
-  "tooltip.astrodock.mechanical_bearing.physical": "The bearing itself can be physicalized; do not glue it into its own payload."
+  "tooltip.astrodock.mechanical_bearing.physical": "The bearing itself can be physicalized; do not glue it into its own payload.",
+  "block.astrodock.redstone_accumulator": "Redstone Accumulator",
+  "block.astrodock.redstone_inductor": "Redstone Inductor",
+  "astrodock.delay": "Delay: %s",
+  "astrodock.inductor.copy": "Copy"
 }

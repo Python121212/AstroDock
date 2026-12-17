@@ -69,6 +69,18 @@ public final class AstroDock {
     public static final DeferredHolder<Item, MechanicalBearingItem> MECHANICAL_BEARING_ITEM = ITEMS.register(
             "mechanical_bearing", () -> new MechanicalBearingItem(MECHANICAL_BEARING.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Block, RedstoneAccumulatorBlock> REDSTONE_ACCUMULATOR = BLOCKS.register(
+            "redstone_accumulator", () -> new RedstoneAccumulatorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.REPEATER)));
+
+    public static final DeferredHolder<Item, BlockItem> REDSTONE_ACCUMULATOR_ITEM = ITEMS.register(
+            "redstone_accumulator", () -> new BlockItem(REDSTONE_ACCUMULATOR.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Block, RedstoneInductorBlock> REDSTONE_INDUCTOR = BLOCKS.register(
+            "redstone_inductor", () -> new RedstoneInductorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.REPEATER)));
+
+    public static final DeferredHolder<Item, BlockItem> REDSTONE_INDUCTOR_ITEM = ITEMS.register(
+            "redstone_inductor", () -> new BlockItem(REDSTONE_INDUCTOR.get(), new Item.Properties()));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_ENTITY =
             BLOCK_ENTITY_TYPES.register("physics_assembler", () -> BlockEntityType.Builder.of(
                     PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
@@ -76,6 +88,14 @@ public final class AstroDock {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MechanicalBearingBlockEntity>> MECHANICAL_BEARING_ENTITY =
             BLOCK_ENTITY_TYPES.register("mechanical_bearing", () -> BlockEntityType.Builder.of(
                     MechanicalBearingBlockEntity::new, MECHANICAL_BEARING.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RedstoneAccumulatorBlockEntity>> REDSTONE_ACCUMULATOR_ENTITY =
+            BLOCK_ENTITY_TYPES.register("redstone_accumulator", () -> BlockEntityType.Builder.of(
+                    RedstoneAccumulatorBlockEntity::new, REDSTONE_ACCUMULATOR.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RedstoneInductorBlockEntity>> REDSTONE_INDUCTOR_ENTITY =
+            BLOCK_ENTITY_TYPES.register("redstone_inductor", () -> BlockEntityType.Builder.of(
+                    RedstoneInductorBlockEntity::new, REDSTONE_INDUCTOR.get()).build(null));
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_TABS.register(
             "astrodock", () -> CreativeModeTab.builder()
@@ -86,6 +106,8 @@ public final class AstroDock {
                         output.accept(SUPER_GLUE.get());
                         output.accept(IRON_HANDLE_ITEM.get());
                         output.accept(MECHANICAL_BEARING_ITEM.get());
+                        output.accept(REDSTONE_ACCUMULATOR_ITEM.get());
+                        output.accept(REDSTONE_INDUCTOR_ITEM.get());
                         output.accept(IRON_FLOAT_TEST.get());
                     })
                     .build());

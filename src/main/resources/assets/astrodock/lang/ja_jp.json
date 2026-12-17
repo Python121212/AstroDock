@@ -53,5 +53,9 @@
   "block.astrodock.mechanical_bearing": "Mechanical Bearing",
   "item.astrodock.mechanical_bearing": "Mechanical Bearing",
   "tooltip.astrodock.mechanical_bearing.power": "レッドストーンの力で、面に接したブロックを毎秒90度回転させます。",
-  "tooltip.astrodock.mechanical_bearing.physical": "ベアリング自体も物理化できます。荷と一緒には接着しないでください。"
+  "tooltip.astrodock.mechanical_bearing.physical": "ベアリング自体も物理化できます。荷と一緒には接着しないでください。",
+  "block.astrodock.redstone_accumulator": "レッドストーン蓄積器",
+  "block.astrodock.redstone_inductor": "レッドストーン誘導子",
+  "astrodock.delay": "遅延: %s",
+  "astrodock.inductor.copy": "コピー"
 }

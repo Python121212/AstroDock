@@ -1,0 +1,6 @@
+{
+	"parent": "astrodock:block/redstone_accumulator/block_middle_off",
+	"textures": {
+		"top": "astrodock:block/redstone_accumulator/block_powered"
+	}
+}

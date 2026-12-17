@@ -40,7 +40,7 @@ class CompatibilityResourcesTest {
         assertTrue(readme.contains("互換性"), "README has a compatibility section");
         assertTrue(readme.contains("Extendo Grip"), "README documents the Extendo Grip");
         assertTrue(readme.contains("レンチ"), "README documents the wrench");
-        assertTrue(readme.contains("astrodock-1.12.8.jar"), "README names the current build output");
+        assertTrue(readme.contains("astrodock-1.13.0.jar"), "README names the current build output");
     }
 
     @Test
