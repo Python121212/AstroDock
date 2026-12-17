@@ -8,6 +8,7 @@ import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertyHelper;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -18,6 +19,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
@@ -324,6 +326,18 @@ public final class PhysicsAssemblerBlockEntity extends BlockEntity {
         this.paired = true;
         this.setActive(level, true);
         PhysicsAssemblerBodies.markManaged(container, subLevel);
+    }
+
+    /**
+     * True when the sub-level's plot can serve a read at this plot-grid position without forcing
+     * world generation. Sable's world lookup falls back to generating real terrain at the plot's
+     * (far-away) grid coordinates whenever the plot chunk is not registered yet; that fallback
+     * crashes worldgen (the known sable aquifer-overflow issue) and stalls the server, so every
+     * query the mod makes at plot coordinates must be guarded by this check first.
+     */
+    static boolean plotReadable(final SubLevel subLevel, final BlockPos plotPos) {
+        final var plot = subLevel.getPlot();
+        return plot.getChunkHolder(plot.toLocal(new ChunkPos(plotPos))) != null;
     }
 
     static boolean isValidTarget(final BlockGetter level, final BlockPos pos, final BlockState state) {
