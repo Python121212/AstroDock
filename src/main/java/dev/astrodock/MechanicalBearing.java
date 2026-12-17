@@ -264,6 +264,20 @@ final class MechanicalBearing {
             spin.desired = MechanicalBearingPhysics.settleTarget(actual);
             spin.settled = MechanicalBearingPhysics.settled(actual, spin.desired);
         }
+        // A punch injects a linear impulse into the payload, and the soft revolute joint only
+        // springs that back slowly - the load visibly slides off the face. Hold it directly:
+        // keep the material point captured at start exactly on the hinge anchor (teleport moves
+        // the body without touching velocities, so the spin survives) and cancel any linear
+        // push; the orbit of the body origin is position-driven, so no linear velocity is needed.
+        if (spin.localContact != null) {
+            final Quaterniond orientation = new Quaterniond(payload.logicalPose().orientation());
+            final Vector3d contact = new Vector3d(spin.localContact);
+            orientation.transform(contact);
+            final Vector3d held = JOMLConversion.toJOML(anchor).sub(contact);
+            physics.getPipeline().teleport(payload, held, orientation);
+            physics.getPipeline().addLinearAndAngularVelocity(payload,
+                    physics.getPipeline().getLinearVelocity(payload, new Vector3d()).negate(), new Vector3d());
+        }
         // Recreated every physics tick so a moving carrier keeps the hinge on the current face point.
         releaseJoint(spin);
         final Vector3d localAnchor = JOMLConversion.toJOML(payload.logicalPose().transformPositionInverse(anchor));
@@ -329,6 +343,7 @@ final class MechanicalBearing {
         final double phase = phase(orientation, axis);
         spin.payloadId = payload.getUniqueId();
         spin.localAxis = orientation.invert().transform(axis);
+        spin.localContact = JOMLConversion.toJOML(payload.logicalPose().transformPositionInverse(faceWorld(level, pos, facing)));
         spin.lastAngle = phase;
         spin.desired = phase;
         spin.settled = false;
@@ -462,6 +477,8 @@ final class MechanicalBearing {
         private double lastAngle;
         private UUID payloadId;
         private Vector3d localAxis = new Vector3d(0.0, 1.0, 0.0);
+        /** Payload-frame point that must stay on the hinge anchor; captures the rigid offset so a punch cannot slide the load off the face. */
+        private Vector3d localContact;
         private PhysicsConstraintHandle joint;
     }
 }
