@@ -1,0 +1,49 @@
+name: Build and release NeoForge mod
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: neoforge-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle with dependency caching
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build mod JAR
+        run: gradle --no-daemon --parallel --build-cache clean build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AstroDock-NeoForge-1.21.1
+          path: build/libs/AstroDock-*-mc1.21.1-neoforge.jar
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach JAR to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" build/libs/AstroDock-*-mc1.21.1-neoforge.jar --title "AstroDock ${GITHUB_REF_NAME}" --generate-notes

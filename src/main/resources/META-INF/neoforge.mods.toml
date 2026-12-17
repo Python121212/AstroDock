@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="astrodock"
+version="1.0.0"
+displayName="AstroDock"
+authors="AstroDock"
+description='''AstroDock NeoForge mod for Minecraft 1.21.1.'''
+
+[[dependencies.astrodock]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.astrodock]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
