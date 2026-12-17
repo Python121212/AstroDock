@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "astrodock:block/astro_crystal_block"
+    }
+  }
+}
