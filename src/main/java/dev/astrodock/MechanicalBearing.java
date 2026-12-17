@@ -281,8 +281,15 @@ final class MechanicalBearing {
         // Recreated every physics tick so a moving carrier keeps the hinge on the current face point.
         releaseJoint(spin);
         final Vector3d localAnchor = JOMLConversion.toJOML(payload.logicalPose().transformPositionInverse(anchor));
-        spin.joint = physics.getPipeline().addConstraint(null, payload,
-                new RotaryConstraintConfiguration(JOMLConversion.toJOML(anchor), localAnchor, axis, spin.localAxis));
+        try {
+            spin.joint = physics.getPipeline().addConstraint(null, payload,
+                    new RotaryConstraintConfiguration(JOMLConversion.toJOML(anchor), localAnchor, axis, spin.localAxis));
+        } catch (final IllegalArgumentException rejected) {
+            // A sable anchor-validation complaint must never take the server down: drop the spin
+            // instead and let the next power edge or poll start a fresh capture.
+            stop(level, pos);
+            return;
+        }
         if (spin.joint == null) {
             return;
         }
@@ -343,7 +350,14 @@ final class MechanicalBearing {
         final double phase = phase(orientation, axis);
         spin.payloadId = payload.getUniqueId();
         spin.localAxis = orientation.invert().transform(axis);
-        spin.localContact = JOMLConversion.toJOML(payload.logicalPose().transformPositionInverse(faceWorld(level, pos, facing)));
+        // Anchor on the payload block under the face, not the raw mapped point: when the payload
+        // has drifted off the face, the raw point falls outside the plot and sable rejects the
+        // constraint, which took the whole server down. The block centre is inside the plot by
+        // construction - the search that found this payload proved that block belongs to it - and
+        // for a payload sitting on the face it is exactly the face point, so nothing changes there.
+        final BlockPos contactBlock = BlockPos.containing(
+                payload.logicalPose().transformPositionInverse(faceWorld(level, pos, facing)));
+        spin.localContact = JOMLConversion.toJOML(Vec3.atCenterOf(contactBlock));
         spin.lastAngle = phase;
         spin.desired = phase;
         spin.settled = false;
