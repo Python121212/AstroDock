@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
@@ -38,6 +39,12 @@ import org.joml.Vector3d;
  */
 final class MechanicalBearing {
     private static final Map<ServerLevel, Map<BlockPos, Spin>> ACTIVE = new WeakHashMap<>();
+    /**
+     * Every bearing that currently exists, whether or not it is spinning. Plot-storage chunks are
+     * loaded but not ticking, so block entity tickers never fire there; idle bearings are instead
+     * polled from the physics tick until a payload appears.
+     */
+    private static final Map<ServerLevel, Set<BlockPos>> TRACKED = new WeakHashMap<>();
     /** Failed starts back off so a permanently invalid face does not re-gather glue every tick. */
     private static final long START_COOLDOWN = 20L;
 
@@ -58,12 +65,27 @@ final class MechanicalBearing {
         if (!(level.getBlockEntity(pos) instanceof MechanicalBearingBlockEntity bearing)) {
             return;
         }
+        track(level, pos);
         // A bearing inside a physical body keeps its saved power; a placed or reloaded one follows redstone.
         if (Sable.HELPER.getContaining(level, pos) == null) {
             bearing.setPowered(level.hasNeighborSignal(pos));
         }
         if (bearing.isPowered()) {
             requestStart(level, pos);
+        }
+    }
+
+    private static void track(final ServerLevel level, final BlockPos pos) {
+        TRACKED.computeIfAbsent(level, ignored -> new LinkedHashSet<>()).add(pos.immutable());
+    }
+
+    static void untrack(final ServerLevel level, final BlockPos pos) {
+        final Set<BlockPos> tracked = TRACKED.get(level);
+        if (tracked != null) {
+            tracked.remove(pos);
+            if (tracked.isEmpty()) {
+                TRACKED.remove(level);
+            }
         }
     }
 
@@ -90,10 +112,13 @@ final class MechanicalBearing {
     /** Re-homes a spinning bearing when Sable moves it between the world and a plot. */
     static void retarget(final ServerLevel originLevel, final BlockPos oldPos,
                          final ServerLevel resultingLevel, final BlockPos newPos) {
+        untrack(originLevel, oldPos);
         stop(originLevel, oldPos);
-        if (resultingLevel.getBlockEntity(newPos) instanceof MechanicalBearingBlockEntity bearing
-                && bearing.isPowered()) {
-            requestStart(resultingLevel, newPos);
+        if (resultingLevel.getBlockEntity(newPos) instanceof MechanicalBearingBlockEntity bearing) {
+            track(resultingLevel, newPos);
+            if (bearing.isPowered()) {
+                requestStart(resultingLevel, newPos);
+            }
         }
     }
 
@@ -102,6 +127,9 @@ final class MechanicalBearing {
             return;
         }
         if (level.getBlockEntity(pos) instanceof MechanicalBearingBlockEntity bearing) {
+            if (level.getGameTime() - bearing.lastStartAttempt < START_COOLDOWN) {
+                return;
+            }
             bearing.lastStartAttempt = level.getGameTime();
         }
         final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
@@ -154,6 +182,7 @@ final class MechanicalBearing {
 
     private static void physicsTick(final SubLevelPhysicsSystem physics, final double timeStep) {
         final ServerLevel level = physics.getLevel();
+        pollIdle(level);
         final Map<BlockPos, Spin> spins = ACTIVE.get(level);
         if (spins == null || spins.isEmpty()) {
             return;
@@ -162,6 +191,34 @@ final class MechanicalBearing {
             final Spin spin = spins.get(pos);
             if (spin != null) {
                 tickOne(level, physics, pos, spin, timeStep);
+            }
+        }
+    }
+
+    /**
+     * Retries the start of every bearing that exists but has no spin yet. Runs on the physics tick
+     * because plot-storage chunks never tick their block entities, so a ticker-based poll would
+     * never fire for a physicalized bearing.
+     */
+    private static void pollIdle(final ServerLevel level) {
+        final Set<BlockPos> tracked = TRACKED.get(level);
+        if (tracked == null || tracked.isEmpty()) {
+            return;
+        }
+        for (final BlockPos pos : List.copyOf(tracked)) {
+            if (!level.isLoaded(pos)) {
+                // Re-tracked by onLoad when the chunk loads again.
+                tracked.remove(pos);
+                continue;
+            }
+            if (isSpinning(level, pos)) {
+                continue;
+            }
+            if (level.getBlockEntity(pos) instanceof MechanicalBearingBlockEntity bearing) {
+                poll(level, pos, bearing);
+            } else {
+                // The bearing disappeared without an onRemove callback.
+                tracked.remove(pos);
             }
         }
     }

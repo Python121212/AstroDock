@@ -13,8 +13,6 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -90,16 +88,6 @@ public final class MechanicalBearingBlock extends Block implements EntityBlock, 
     }
 
     @Override
-    public void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState newState,
-                         final boolean movedByPiston) {
-        // Sable passes true when moving a block between the world and a plot; the bearing keeps spinning there.
-        if (!movedByPiston && !state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
-            MechanicalBearing.stop(serverLevel, pos);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
-
-    @Override
     public void afterMove(final ServerLevel originLevel, final ServerLevel resultingLevel, final BlockState newState,
                           final BlockPos oldPos, final BlockPos newPos) {
         MechanicalBearing.retarget(originLevel, oldPos, resultingLevel, newPos);
@@ -111,26 +99,13 @@ public final class MechanicalBearingBlock extends Block implements EntityBlock, 
     }
 
     @Override
-    @SuppressWarnings("unchecked")
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(final Level level, final BlockState state,
-                                                                 final BlockEntityType<T> type) {
-        // A physicalized bearing only sees its storage position: world-side placements never reach it
-        // through neighborChanged, so the block entity polls for a payload to spin. The ticker class is
-        // concrete (BlockEntityTicker<BlockEntity>) because lambdas cannot be inferred reliably here.
-        if (level.isClientSide) {
-            return null;
+    public void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState newState,
+                         final boolean movedByPiston) {
+        // Sable passes true when moving a block between the world and a plot; the bearing keeps spinning there.
+        if (!movedByPiston && !state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel) {
+            MechanicalBearing.untrack(serverLevel, pos);
+            MechanicalBearing.stop(serverLevel, pos);
         }
-        return (BlockEntityTicker<T>) new PollingTicker();
-    }
-
-    private static final class PollingTicker implements BlockEntityTicker<BlockEntity> {
-        @Override
-        public void tick(final Level level, final BlockPos pos, final BlockState state,
-                         final BlockEntity blockEntity) {
-            if (level instanceof ServerLevel serverLevel
-                    && blockEntity instanceof MechanicalBearingBlockEntity bearing) {
-                MechanicalBearing.poll(serverLevel, pos, bearing);
-            }
-        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

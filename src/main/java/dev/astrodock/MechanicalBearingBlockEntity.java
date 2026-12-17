@@ -10,8 +10,11 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Remembers the redstone state so a physicalized bearing resumes spinning after a reload. */
 public final class MechanicalBearingBlockEntity extends BlockEntity {
     private boolean powered;
-    /** Game time of the last spin-start attempt; transient back-off for the polling ticker. */
-    long lastStartAttempt;
+    /**
+     * Game time of the last spin-start attempt; transient back-off for the physics-tick poll.
+     * Defaults below zero so a brand-new world (game time under the cooldown) is never throttled.
+     */
+    long lastStartAttempt = -20L;
 
     public MechanicalBearingBlockEntity(final BlockPos pos, final BlockState state) {
         super(AstroDock.MECHANICAL_BEARING_ENTITY.get(), pos, state);
