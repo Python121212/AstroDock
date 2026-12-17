@@ -29,11 +29,11 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./gradlew --no-daemon clean build > "$RUNNER_TEMP/gradle-build.log" 2>&1
+          ./gradlew --no-daemon clean build --stacktrace > "$RUNNER_TEMP/gradle-build.log" 2>&1
           result=$?
           cat "$RUNNER_TEMP/gradle-build.log"
           if (( result != 0 )); then
-            details="$(tail -n 30 "$RUNNER_TEMP/gradle-build.log" | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g' | cut -c1-3500)"
+            details="$( { grep -E '(^\* What went wrong:|^> |^Caused by:|Exception|AccessTransformer|NoSuchFile|FileNotFound|Could not|Failed)' "$RUNNER_TEMP/gradle-build.log" | tail -n 20; tail -n 12 "$RUNNER_TEMP/gradle-build.log"; } | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g' | cut -c1-3500)"
             printf '### Gradle build failure\n\n```\n%s\n```\n' "$details" >> "$GITHUB_STEP_SUMMARY"
             echo "::error title=Gradle build failed::$details"
             exit "$result"
