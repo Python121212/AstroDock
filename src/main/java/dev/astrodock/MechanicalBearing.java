@@ -323,7 +323,9 @@ final class MechanicalBearing {
             }
             final Vec3 local = candidate.logicalPose().transformPositionInverse(faceWorld);
             final BlockPos localPos = BlockPos.containing(local);
-            if (Sable.HELPER.getContaining(level, localPos) == candidate && !level.getBlockState(localPos).isAir()) {
+            if (Sable.HELPER.getContaining(level, localPos) == candidate
+                    && PhysicsAssemblerBlockEntity.plotReadable(candidate, localPos)
+                    && !level.getBlockState(localPos).isAir()) {
                 return candidate;
             }
         }
@@ -451,7 +453,11 @@ final class MechanicalBearing {
                 blockPos -> PhysicsAssemblerBlockEntity.isGlueable(level, blockPos, level.getBlockState(blockPos)));
         final ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, anchor, blocks, assemblyBounds);
         final BlockPos center = subLevel.getPlot().getCenterBlock();
+        // The centre/destination positions are plot-grid coordinates: querying the world there
+        // without a registered plot chunk forces terrain generation far outside the world and
+        // crashes worldgen (sable aquifer overflow), so only read them when the plot can serve them.
         boolean complete = !subLevel.isRemoved() && !subLevel.getSelfMassTracker().isInvalid()
+                && PhysicsAssemblerBlockEntity.plotReadable(subLevel, center)
                 && level.getBlockState(center).equals(anchorState);
         if (complete && anchorState.hasBlockEntity()) {
             complete = level.getBlockEntity(center) != null;
@@ -459,7 +465,8 @@ final class MechanicalBearing {
         if (complete) {
             for (final PhysicsAssemblerBlockEntity.Snapshot snapshot : snapshots) {
                 final BlockPos destination = SuperGlueData.translate(snapshot.source(), anchor, center);
-                if (!level.getBlockState(destination).equals(snapshot.state())) {
+                if (!PhysicsAssemblerBlockEntity.plotReadable(subLevel, destination)
+                        || !level.getBlockState(destination).equals(snapshot.state())) {
                     complete = false;
                     break;
                 }

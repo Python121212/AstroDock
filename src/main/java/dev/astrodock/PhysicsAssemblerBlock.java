@@ -110,12 +110,19 @@ public final class PhysicsAssemblerBlock extends Block implements EntityBlock, B
         if (hit.getBlock() instanceof PhysicsAssemblerBlock && hit.getValue(ACTIVE)) {
             return true;
         }
-        final BlockState center = level.getBlockState(subLevel.getPlot().getCenterBlock());
+        final BlockPos centerPos = subLevel.getPlot().getCenterBlock();
+        if (!PhysicsAssemblerBlockEntity.plotReadable(subLevel, centerPos)) {
+            return false;
+        }
+        final BlockState center = level.getBlockState(centerPos);
         return center.getBlock() instanceof PhysicsAssemblerBlock && center.getValue(ACTIVE);
     }
 
     public static boolean isSinglePhysicalBlock(final Level level, final SubLevel subLevel) {
         final BlockPos center = subLevel.getPlot().getCenterBlock();
+        if (!PhysicsAssemblerBlockEntity.plotReadable(subLevel, center)) {
+            return false;
+        }
         final BlockState state = level.getBlockState(center);
         if (state.isAir() || state.getBlock() instanceof PhysicsAssemblerBlock) {
             return false;
