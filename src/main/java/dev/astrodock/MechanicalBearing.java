@@ -11,6 +11,7 @@ import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.companion.math.JOMLConversion;
 import dev.ryanhcode.sable.platform.SableEventPlatform;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import java.util.ArrayList;
@@ -317,15 +318,21 @@ final class MechanicalBearing {
                 && !known.isRemoved() && !known.getSelfMassTracker().isInvalid()) {
             return known;
         }
+        final SubLevel carrier = Sable.HELPER.getContaining(level, pos);
         for (final ServerSubLevel candidate : container.getAllSubLevels()) {
-            if (candidate.isRemoved() || candidate.getSelfMassTracker().isInvalid()) {
+            if (candidate.isRemoved() || candidate.getSelfMassTracker().isInvalid() || candidate == carrier) {
                 continue;
             }
             final Vec3 local = candidate.logicalPose().transformPositionInverse(faceWorld);
             final BlockPos localPos = BlockPos.containing(local);
-            if (Sable.HELPER.getContaining(level, localPos) == candidate
-                    && PhysicsAssemblerBlockEntity.plotReadable(candidate, localPos)
-                    && !level.getBlockState(localPos).isAir()) {
+            // Match with the plot's own contains() - the exact predicate anchor validation
+            // applies to this same inverse point - so discovery can never disagree with what
+            // constraint add accepts, in either coordinate space. The isAir probe only runs
+            // against registered plot storage; an unregistered chunk is accepted outright
+            // rather than falling back to a distant world-gen query.
+            if (candidate.getPlot().contains(JOMLConversion.toJOML(local))
+                    && (!PhysicsAssemblerBlockEntity.plotReadable(candidate, localPos)
+                            || !level.getBlockState(localPos).isAir())) {
                 return candidate;
             }
         }
@@ -352,14 +359,18 @@ final class MechanicalBearing {
         final double phase = phase(orientation, axis);
         spin.payloadId = payload.getUniqueId();
         spin.localAxis = orientation.invert().transform(axis);
-        // Anchor on the payload block under the face, not the raw mapped point: when the payload
-        // has drifted off the face, the raw point falls outside the plot and sable rejects the
-        // constraint, which took the whole server down. The block centre is inside the plot by
-        // construction - the search that found this payload proved that block belongs to it - and
-        // for a payload sitting on the face it is exactly the face point, so nothing changes there.
-        final BlockPos contactBlock = BlockPos.containing(
-                payload.logicalPose().transformPositionInverse(faceWorld(level, pos, facing)));
-        spin.localContact = JOMLConversion.toJOML(Vec3.atCenterOf(contactBlock));
+        // Anchor on the payload-local point of the face. The raw inverse point is accepted
+        // only when the plot's own contains() - the predicate anchor validation uses - agrees
+        // it is in-plot; a drifted payload whose raw point falls outside is snapped to the
+        // centre of the payload block under the face (inside the plot by construction), so
+        // capture never pins a location constraint add would reject (the server-down crash).
+        final Vec3 raw = payload.logicalPose().transformPositionInverse(faceWorld(level, pos, facing));
+        final Vector3d rawJoml = JOMLConversion.toJOML(raw);
+        if (payload.getPlot().contains(rawJoml)) {
+            spin.localContact = rawJoml;
+        } else {
+            spin.localContact = JOMLConversion.toJOML(Vec3.atCenterOf(BlockPos.containing(raw)));
+        }
         spin.lastAngle = phase;
         spin.desired = phase;
         spin.settled = false;
@@ -455,18 +466,22 @@ final class MechanicalBearing {
         final BlockPos center = subLevel.getPlot().getCenterBlock();
         // The centre/destination positions are plot-grid coordinates: querying the world there
         // without a registered plot chunk forces terrain generation far outside the world and
-        // crashes worldgen (sable aquifer overflow), so only read them when the plot can serve them.
+        // crashes worldgen (sable aquifer overflow). When the plot can serve the read it is
+        // verified as always; when it cannot, verification is skipped best-effort instead of
+        // failing (a false failure restores and discards an assembly that actually succeeded,
+        // which dropped the placed block).
         boolean complete = !subLevel.isRemoved() && !subLevel.getSelfMassTracker().isInvalid()
-                && PhysicsAssemblerBlockEntity.plotReadable(subLevel, center)
-                && level.getBlockState(center).equals(anchorState);
-        if (complete && anchorState.hasBlockEntity()) {
+                && (!PhysicsAssemblerBlockEntity.plotReadable(subLevel, center)
+                        || level.getBlockState(center).equals(anchorState));
+        if (complete && anchorState.hasBlockEntity()
+                && PhysicsAssemblerBlockEntity.plotReadable(subLevel, center)) {
             complete = level.getBlockEntity(center) != null;
         }
         if (complete) {
             for (final PhysicsAssemblerBlockEntity.Snapshot snapshot : snapshots) {
                 final BlockPos destination = SuperGlueData.translate(snapshot.source(), anchor, center);
-                if (!PhysicsAssemblerBlockEntity.plotReadable(subLevel, destination)
-                        || !level.getBlockState(destination).equals(snapshot.state())) {
+                if (PhysicsAssemblerBlockEntity.plotReadable(subLevel, destination)
+                        && !level.getBlockState(destination).equals(snapshot.state())) {
                     complete = false;
                     break;
                 }
