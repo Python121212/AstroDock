@@ -1,0 +1,41 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.107'
+}
+
+group = 'dev.astrodock'
+version = '1.0.0'
+
+base {
+    archivesName = 'AstroDock'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = '21.1.172'
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+    }
+
+    mods {
+        astrodock {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Keep the published artifact filename predictable for CI and releases.
+jar {
+    archiveFileName = "AstroDock-${project.version}-mc1.21.1-neoforge.jar"
+}
