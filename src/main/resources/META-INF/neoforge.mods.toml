@@ -46,7 +46,7 @@ displayName="${mod_name}" #mandatory
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-AstroDock adds a Physics Assembler block for NeoForge 1.21.1. Its lever can be raised and lowered; physicalization is not implemented yet.
+AstroDock adds a Physics Assembler for NeoForge 1.21.1. Activating its lever assembles the single block mounted behind it into a Sable physics sub-level.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.
@@ -80,6 +80,13 @@ AstroDock adds a Physics Assembler block for NeoForge 1.21.1. Its lever can be r
     side="BOTH"
 
 # Here's another dependency
+[[dependencies.${mod_id}]]
+    modId="sable"
+    type="required"
+    versionRange="[${sable_version},)"
+    ordering="AFTER"
+    side="BOTH"
+
 [[dependencies.${mod_id}]]
     modId="minecraft"
     type="required"
