@@ -30,14 +30,14 @@ public class PhysicsAssemblerBlock extends Block {
         super(properties);
         registerDefaultState(defaultBlockState()
                 .setValue(FACING, Direction.UP)
-                .setValue(LEVER_RAISED, false));
+                .setValue(LEVER_RAISED, true));
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState()
                 .setValue(FACING, context.getClickedFace())
-                .setValue(LEVER_RAISED, false);
+                .setValue(LEVER_RAISED, true);
     }
 
     @Override
