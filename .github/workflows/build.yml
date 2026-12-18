@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,3 +39,10 @@ jobs:
             echo "::error title=Gradle build failed::$details"
             exit "$result"
           fi
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrodock-${{ github.sha }}
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
