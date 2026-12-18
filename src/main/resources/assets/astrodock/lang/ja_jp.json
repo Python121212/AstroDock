@@ -1,4 +1,5 @@
 {
   "block.astrodock.physics_assembler": "物理アセンブラー",
+  "block.astrodock.mechanical_bearing": "メカニカルベアリング",
   "itemGroup.astrodock": "AstroDock"
 }

@@ -6,6 +6,7 @@ import com.mojang.logging.LogUtils;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -20,6 +21,8 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import dev.astrodock.block.MechanicalBearingBlock;
+import dev.astrodock.block.MechanicalBearingBlockEntity;
 import dev.astrodock.block.PhysicsAssemblerBlock;
 import dev.astrodock.event.PhysicalBlockInteractionSounds;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -38,6 +41,8 @@ public class AstroDock {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
     // Create a Deferred Register to hold Items which will all be registered under the "astrodock" namespace
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
     // Create a Deferred Register to hold CreativeModeTabs which will all be registered under the "astrodock" namespace
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
@@ -48,6 +53,15 @@ public class AstroDock {
     public static final DeferredItem<BlockItem> PHYSICS_ASSEMBLER_ITEM =
             ITEMS.registerSimpleBlockItem("physics_assembler", PHYSICS_ASSEMBLER);
 
+    public static final DeferredBlock<MechanicalBearingBlock> MECHANICAL_BEARING = BLOCKS.register(
+            "mechanical_bearing",
+            () -> new MechanicalBearingBlock(BlockBehaviour.Properties.of().strength(3.0F)));
+    public static final DeferredItem<BlockItem> MECHANICAL_BEARING_ITEM =
+            ITEMS.registerSimpleBlockItem("mechanical_bearing", MECHANICAL_BEARING);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MechanicalBearingBlockEntity>>
+            MECHANICAL_BEARING_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("mechanical_bearing",
+                    () -> BlockEntityType.Builder.of(MechanicalBearingBlockEntity::new, MECHANICAL_BEARING.get()).build(null));
+
     // Creates a creative tab with the id "astrodock:astrodock_tab" for the example item, that is placed after the combat tab
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_MODE_TABS.register("astrodock_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.astrodock")) //The language key for the title of your CreativeModeTab
@@ -55,6 +69,7 @@ public class AstroDock {
             .icon(() -> PHYSICS_ASSEMBLER_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
                 output.accept(PHYSICS_ASSEMBLER_ITEM.get());
+                output.accept(MECHANICAL_BEARING_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
@@ -67,6 +82,7 @@ public class AstroDock {
         BLOCKS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so items get registered
         ITEMS.register(modEventBus);
+        BLOCK_ENTITY_TYPES.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
 
