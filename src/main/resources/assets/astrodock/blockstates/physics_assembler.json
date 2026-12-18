@@ -1,11 +1,11 @@
 {
   "variants": {
     "facing=down,raised=false": {
-      "model": "astrodock:block/physics_assembler_raised",
+      "model": "astrodock:block/physics_assembler",
       "x": 180
     },
     "facing=down,raised=true": {
-      "model": "astrodock:block/physics_assembler",
+      "model": "astrodock:block/physics_assembler_raised",
       "x": 180
     },
     "facing=up,raised=false": {
@@ -15,40 +15,40 @@
       "model": "astrodock:block/physics_assembler_raised"
     },
     "facing=north,raised=false": {
-      "model": "astrodock:block/physics_assembler_raised",
-      "x": 90
-    },
-    "facing=north,raised=true": {
       "model": "astrodock:block/physics_assembler",
       "x": 90
     },
-    "facing=south,raised=false": {
+    "facing=north,raised=true": {
       "model": "astrodock:block/physics_assembler_raised",
+      "x": 90
+    },
+    "facing=south,raised=false": {
+      "model": "astrodock:block/physics_assembler",
       "x": 90,
       "y": 180
     },
     "facing=south,raised=true": {
-      "model": "astrodock:block/physics_assembler",
+      "model": "astrodock:block/physics_assembler_raised",
       "x": 90,
       "y": 180
     },
     "facing=west,raised=false": {
-      "model": "astrodock:block/physics_assembler_raised",
+      "model": "astrodock:block/physics_assembler",
       "x": 90,
       "y": 270
     },
     "facing=west,raised=true": {
-      "model": "astrodock:block/physics_assembler",
+      "model": "astrodock:block/physics_assembler_raised",
       "x": 90,
       "y": 270
     },
     "facing=east,raised=false": {
-      "model": "astrodock:block/physics_assembler_raised",
+      "model": "astrodock:block/physics_assembler",
       "x": 90,
       "y": 90
     },
     "facing=east,raised=true": {
-      "model": "astrodock:block/physics_assembler",
+      "model": "astrodock:block/physics_assembler_raised",
       "x": 90,
       "y": 90
     }
