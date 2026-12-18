@@ -6,7 +6,7 @@ AstroDock は、**Minecraft 1.21.1**（Java 21）向けの NeoForge MOD です�
 
 - Physics Assembler はブロックの全6面に設置できます。
 - 右クリックでレバーの上下表示を切り替えます。下げたレバーはフレームの開口部から前方へ倒れ、横・下面設置時はブロックの向きに合わせて回転します。
-- レバーを下げると、アセンブラーが取り付けられているブロック一つをSableの物理サブレベルへ移します。隣接ブロックは一緒に動きません。
+- レバーを下げると、アセンブラー本体と取り付けられているブロック一つをSableの物理サブレベルへ移します。周囲の他のブロックは一緒に動きません。
 - 物理化したブロックには `data/astrodock/physics_block_properties/physicalizable.json` でSableの質量・体積・反発・摩擦を明示設定しています（対象は通常の採掘対象ブロック等）。Sableのパンチ物理で叩いて動かせます。通常のMinecraft採掘処理を使うため、サバイバルではブロックの硬さ・ツールに応じた時間がかかり、クリエイティブでは即時破壊されます。打撃音と破壊音もブロック固有の音を再生します。
 - 超粘着剤による複数ブロック物理化は未実装です。
 
@@ -14,13 +14,13 @@ AstroDock は、**Minecraft 1.21.1**（Java 21）向けの NeoForge MOD です�
 
 1. Java 21 の JDK をインストールします。
 2. `./gradlew build` を実行します（Windows の場合は `gradlew.bat build`）。
-3. MOD の JAR は `build/libs/astrodock-1.2.2.jar` に生成されます。
+3. MOD の JAR は `build/libs/astrodock-1.2.3.jar` に生成されます。
 4. Sable 2.0.6 以降を導入し、生成された AstroDock JAR と同じ `mods` フォルダーに配置します。Sable は必須依存です。
 
 ## GitHub Actions とリリース
 
 - `.github/workflows/build.yml` は、`main` を対象とする push と pull request でビルド・検証を行います。
-- `.github/workflows/release.yml` は、バージョン付き JAR をビルドし、GitHub Release に添付します。`v1.2.2` のようなタグを作成して push するか、Actions タブから **Build and release** を手動実行し、バージョン `1.2.2` を入力してください。JAR は `astrodock-<version>.jar` という名前でリリースされます。
+- `.github/workflows/release.yml` は、バージョン付き JAR をビルドし、GitHub Release に添付します。`v1.2.3` のようなタグを作成して push するか、Actions タブから **Build and release** を手動実行し、バージョン `1.2.3` を入力してください。JAR は `astrodock-<version>.jar` という名前でリリースされます。
 
 リリースワークフローが `GITHUB_TOKEN` を使って Release を作成できるように、リポジトリの Actions 設定で **Workflow permissions: Read and write permissions** を有効にしてください。
 

@@ -24,7 +24,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.List;
 
-/** Physics Assembler that turns its single supporting block into a Sable sub-level. */
+/** Physics Assembler that turns itself and its single supporting block into a Sable sub-level. */
 public class PhysicsAssemblerBlock extends Block {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final BooleanProperty LEVER_RAISED = BooleanProperty.create("raised");
@@ -67,8 +67,8 @@ public class PhysicsAssemblerBlock extends Block {
             level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS,
                     0.3F, raised ? 0.65F : 0.55F);
 
-            // Lowering the lever is the activation action. Only the block the assembler is
-            // mounted on is moved; adjacent blocks are deliberately not gathered.
+            // Lowering the lever is the activation action. Move the mounted block and the
+            // assembler together; other adjacent blocks are deliberately not gathered.
             if (!raised && level instanceof ServerLevel serverLevel) {
                 physicalizeMountedBlock(serverLevel, pos, state.getValue(FACING));
             }
@@ -84,21 +84,29 @@ public class PhysicsAssemblerBlock extends Block {
 
         BlockState targetState = level.getBlockState(targetPos);
         if (targetState.isAir() || targetState.getDestroySpeed(level, targetPos) < 0.0F
-                || Sable.HELPER.getContaining(level, targetPos) != null) {
+                || Sable.HELPER.getContaining(level, targetPos) != null
+                || Sable.HELPER.getContaining(level, assemblerPos) != null) {
             return;
         }
 
-        // Sable uses inclusive bounds. Keep the requested block as the only assembled block,
-        // while giving its helper a one-block margin for nearby entities and tracking points.
-        BoundingBox3i bounds = new BoundingBox3i(
-                targetPos.getX() - 1, targetPos.getY() - 1, targetPos.getZ() - 1,
-                targetPos.getX() + 1, targetPos.getY() + 1, targetPos.getZ() + 1);
+        // Assemble exactly the mounted block and the assembler. Sable uses inclusive bounds;
+        // keep a one-block margin for nearby entities and tracking points without gathering
+        // any of the surrounding blocks.
+        int minX = Math.min(targetPos.getX(), assemblerPos.getX()) - 1;
+        int minY = Math.min(targetPos.getY(), assemblerPos.getY()) - 1;
+        int minZ = Math.min(targetPos.getZ(), assemblerPos.getZ()) - 1;
+        int maxX = Math.max(targetPos.getX(), assemblerPos.getX()) + 1;
+        int maxY = Math.max(targetPos.getY(), assemblerPos.getY()) + 1;
+        int maxZ = Math.max(targetPos.getZ(), assemblerPos.getZ()) + 1;
+        BoundingBox3i bounds = new BoundingBox3i(minX, minY, minZ, maxX, maxY, maxZ);
 
         try {
-            SubLevelAssemblyHelper.assembleBlocks(level, targetPos, List.of(targetPos), bounds);
+            SubLevelAssemblyHelper.assembleBlocks(
+                    level, targetPos, List.of(targetPos.immutable(), assemblerPos.immutable()), bounds);
         } catch (RuntimeException exception) {
             // A block with unsupported Sable physics data should not crash the server.
-            dev.astrodock.AstroDock.LOGGER.error("Could not physicalize block at {}", targetPos, exception);
+            dev.astrodock.AstroDock.LOGGER.error(
+                    "Could not physicalize assembler and mounted block at {} and {}", assemblerPos, targetPos, exception);
         }
     }
 }
