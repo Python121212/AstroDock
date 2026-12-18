@@ -27,6 +27,7 @@ sourceSets.main.resources {
 
 repositories {
     maven { url = "https://maven.ryanhcode.dev/releases" }
+    maven { url = "https://maven.blamejared.com" }
 }
 
 base {
