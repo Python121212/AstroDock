@@ -3,6 +3,7 @@ package dev.astrodock.block;
 import dev.astrodock.AstroDock;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
+import dev.ryanhcode.sable.api.block.BlockEntitySubLevelActor;
 import dev.ryanhcode.sable.api.physics.constraint.RotaryConstraintConfiguration;
 import dev.ryanhcode.sable.api.physics.constraint.RotaryConstraintHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -26,7 +27,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** Server-side assembly and rotary-joint controller for a Mechanical Bearing. */
-public final class MechanicalBearingBlockEntity extends BlockEntity {
+public final class MechanicalBearingBlockEntity extends BlockEntity implements BlockEntitySubLevelActor {
     private static final String SUBLEVEL_ID_KEY = "BearingSubLevel";
     private static final String ANGLE_KEY = "BearingAngle";
     private static final double ROTATIONS_PER_MINUTE = 4.0;
@@ -37,6 +38,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
     private UUID subLevelId;
     private double commandedAngle;
     private RotaryConstraintHandle rotaryJoint;
+    private UUID jointParentId;
 
     public MechanicalBearingBlockEntity(BlockPos pos, BlockState state) {
         super(AstroDock.MECHANICAL_BEARING_BLOCK_ENTITY.get(), pos, state);
@@ -64,7 +66,23 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         return disassembleAttachedBlock(level, subLevel, facing);
     }
 
+    /**
+     * Block entities inside a sub-level plot are not ticked by the world chunk ticker, so
+     * Sable calls this once per server tick for the bearing itself.
+     */
+    @Override
+    public void sable$tick(ServerSubLevel subLevel) {
+        if (subLevelId == null || subLevel.isRemoved()) {
+            return;
+        }
+        tickServer(subLevel.getLevel(), getBlockState(), subLevel);
+    }
+
     private void tickServer(ServerLevel level, BlockState state) {
+        tickServer(level, state, findBearingSubLevel(level));
+    }
+
+    private void tickServer(ServerLevel level, BlockState state, ServerSubLevel parent) {
         if (subLevelId == null) {
             return;
         }
@@ -76,8 +94,12 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         }
 
         Direction facing = state.getValue(MechanicalBearingBlock.FACING);
+        UUID parentId = parent == null ? null : parent.getUniqueId();
+        if (rotaryJoint != null && !java.util.Objects.equals(jointParentId, parentId)) {
+            removeRotaryJoint();
+        }
         if (rotaryJoint == null || !rotaryJoint.isValid()) {
-            createRotaryJoint(level, subLevel, facing);
+            createRotaryJoint(level, parent, subLevel, facing);
         }
 
         if (rotaryJoint != null && rotaryJoint.isValid()) {
@@ -97,8 +119,11 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         }
 
         BlockState targetState = level.getBlockState(targetPos);
+        // The target must belong to the same body as the bearing, whether that is
+        // the stationary world or a moving Sable sub-level.
+        SubLevel parent = Sable.HELPER.getContaining(level, worldPosition);
         if (targetState.isAir() || targetState.getDestroySpeed(level, targetPos) < 0.0F
-                || Sable.HELPER.getContaining(level, targetPos) != null) {
+                || Sable.HELPER.getContaining(level, targetPos) != parent) {
             return false;
         }
 
@@ -131,7 +156,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         }
 
         SubLevelPhysicsSystem physicsSystem = SubLevelPhysicsSystem.get(level);
-        if (physicsSystem != null) {
+        if (physicsSystem != null && findBearingSubLevel(level) == null) {
             physicsSystem.getPipeline().resetVelocity(subLevel);
         }
         removeRotaryJoint();
@@ -146,7 +171,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
 
         try {
             SubLevelAssemblyHelper.moveOtherStuff(level, transform, blocks, bounds);
-            SubLevelAssemblyHelper.moveTrackingPoints(level, bounds, null, transform);
+            SubLevelAssemblyHelper.moveTrackingPoints(level, bounds, findBearingSubLevel(level), transform);
             SubLevelAssemblyHelper.moveBlocks(level, transform, blocks);
             container.removeSubLevel(subLevel, SubLevelRemovalReason.REMOVED);
             clearAssemblyState();
@@ -158,7 +183,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         }
     }
 
-    private void createRotaryJoint(ServerLevel level, ServerSubLevel subLevel, Direction facing) {
+    private void createRotaryJoint(ServerLevel level, ServerSubLevel parent, ServerSubLevel subLevel, Direction facing) {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         SubLevelPhysicsSystem physicsSystem = SubLevelPhysicsSystem.get(level);
         if (container == null || physicsSystem == null) {
@@ -179,8 +204,9 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         try {
             RotaryConstraintConfiguration config = new RotaryConstraintConfiguration(
                     worldAnchor, localAnchor, axis, axis);
-            rotaryJoint = physicsSystem.getPipeline().addConstraint(null, subLevel, config);
+            rotaryJoint = physicsSystem.getPipeline().addConstraint(parent, subLevel, config);
             if (rotaryJoint != null) {
+                jointParentId = parent == null ? null : parent.getUniqueId();
                 rotaryJoint.setMotor(RotaryConstraintHandle.DEFAULT_AXIS, commandedAngle,
                         MOTOR_STIFFNESS, MOTOR_DAMPING, false, 0.0);
             }
@@ -188,6 +214,11 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
             AstroDock.LOGGER.error("Mechanical Bearing at {} could not create its rotary joint", worldPosition,
                     exception);
         }
+    }
+
+    private ServerSubLevel findBearingSubLevel(ServerLevel level) {
+        SubLevel containing = Sable.HELPER.getContaining(level, worldPosition);
+        return containing instanceof ServerSubLevel serverSubLevel ? serverSubLevel : null;
     }
 
     private ServerSubLevel findSubLevel(ServerLevel level) {
@@ -217,6 +248,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
             rotaryJoint.remove();
         }
         rotaryJoint = null;
+        jointParentId = null;
     }
 
     private void clearAssemblyState() {

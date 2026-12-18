@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Physics Assembler that turns itself and its single supporting block into a Sable sub-level. */
@@ -89,20 +90,45 @@ public class PhysicsAssemblerBlock extends Block {
             return;
         }
 
-        // Assemble exactly the mounted block and the assembler. Sable uses inclusive bounds;
-        // keep a one-block margin for nearby entities and tracking points without gathering
-        // any of the surrounding blocks.
+        // A bearing needs its facing block in the same body before it can split that
+        // block off into a rotary joint. Other mounted blocks remain single-block.
+        List<BlockPos> blocks = new ArrayList<>(List.of(targetPos.immutable(), assemblerPos.immutable()));
+        boolean startBearing = false;
+        if (targetState.getBlock() instanceof MechanicalBearingBlock) {
+            BlockPos bearingTarget = targetPos.relative(targetState.getValue(MechanicalBearingBlock.FACING));
+            if (!bearingTarget.equals(assemblerPos) && level.hasChunkAt(bearingTarget)) {
+                BlockState attached = level.getBlockState(bearingTarget);
+                if (!attached.isAir() && attached.getDestroySpeed(level, bearingTarget) >= 0.0F
+                        && Sable.HELPER.getContaining(level, bearingTarget) == null) {
+                    blocks.add(bearingTarget.immutable());
+                    startBearing = true;
+                }
+            }
+        }
+
+        // Sable uses inclusive bounds; keep a one-block margin for tracking points.
         int minX = Math.min(targetPos.getX(), assemblerPos.getX()) - 1;
         int minY = Math.min(targetPos.getY(), assemblerPos.getY()) - 1;
         int minZ = Math.min(targetPos.getZ(), assemblerPos.getZ()) - 1;
         int maxX = Math.max(targetPos.getX(), assemblerPos.getX()) + 1;
         int maxY = Math.max(targetPos.getY(), assemblerPos.getY()) + 1;
         int maxZ = Math.max(targetPos.getZ(), assemblerPos.getZ()) + 1;
+        for (BlockPos block : blocks) {
+            minX = Math.min(minX, block.getX() - 1);
+            minY = Math.min(minY, block.getY() - 1);
+            minZ = Math.min(minZ, block.getZ() - 1);
+            maxX = Math.max(maxX, block.getX() + 1);
+            maxY = Math.max(maxY, block.getY() + 1);
+            maxZ = Math.max(maxZ, block.getZ() + 1);
+        }
         BoundingBox3i bounds = new BoundingBox3i(minX, minY, minZ, maxX, maxY, maxZ);
 
         try {
-            SubLevelAssemblyHelper.assembleBlocks(
-                    level, targetPos, List.of(targetPos.immutable(), assemblerPos.immutable()), bounds);
+            var subLevel = SubLevelAssemblyHelper.assembleBlocks(level, targetPos, blocks, bounds);
+            if (startBearing && level.getBlockEntity(subLevel.getPlot().getCenterBlock())
+                    instanceof MechanicalBearingBlockEntity bearing) {
+                bearing.toggleAssembly(level, targetState.getValue(MechanicalBearingBlock.FACING));
+            }
         } catch (RuntimeException exception) {
             // A block with unsupported Sable physics data should not crash the server.
             dev.astrodock.AstroDock.LOGGER.error(
