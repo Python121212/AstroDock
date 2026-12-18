@@ -4,6 +4,7 @@ import dev.astrodock.AstroDock;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.block.BlockEntitySubLevelActor;
+import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.physics.constraint.RotaryConstraintConfiguration;
 import dev.ryanhcode.sable.api.physics.constraint.RotaryConstraintHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -18,25 +19,33 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /** Server-side assembly and rotary-joint controller for a Mechanical Bearing. */
 public final class MechanicalBearingBlockEntity extends BlockEntity implements BlockEntitySubLevelActor {
     private static final String SUBLEVEL_ID_KEY = "BearingSubLevel";
-    private static final String ANGLE_KEY = "BearingAngle";
     private static final double ROTATIONS_PER_MINUTE = 4.0;
-    private static final double RADIANS_PER_TICK = Math.PI * 2.0 * ROTATIONS_PER_MINUTE / (60.0 * 20.0);
-    private static final double MOTOR_STIFFNESS = 80.0;
-    private static final double MOTOR_DAMPING = 12.0;
+    /** Angular velocity the bearing drives its block at, in radians per second. */
+    private static final double TARGET_ANGULAR_VELOCITY = Math.PI * 2.0 * ROTATIONS_PER_MINUTE / 60.0;
+    /**
+     * How quickly the bearing may change the block's angular velocity, in radians per second
+     * squared. Keeping this small means a punch or a collision is corrected smoothly instead of
+     * being answered with a violent torque spike.
+     */
+    private static final double MAX_ANGULAR_ACCELERATION = 4.0;
+    private static final double TICKS_PER_SECOND = 20.0;
 
     private UUID subLevelId;
-    private double commandedAngle;
     private RotaryConstraintHandle rotaryJoint;
     private UUID jointParentId;
 
@@ -78,6 +87,18 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
         tickServer(subLevel.getLevel(), getBlockState(), subLevel);
     }
 
+    @Override
+    public void sable$physicsTick(ServerSubLevel subLevel, RigidBodyHandle handle, double timeStep) {
+        if (subLevelId == null || subLevel.isRemoved()) {
+            return;
+        }
+        ServerSubLevel attached = findSubLevel(subLevel.getLevel());
+        if (attached == null || attached.isRemoved() || rotaryJoint == null || !rotaryJoint.isValid()) {
+            return;
+        }
+        driveRotation(attached, subLevel, getBlockState().getValue(MechanicalBearingBlock.FACING), timeStep);
+    }
+
     private void tickServer(ServerLevel level, BlockState state) {
         tickServer(level, state, findBearingSubLevel(level));
     }
@@ -95,21 +116,62 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
 
         Direction facing = state.getValue(MechanicalBearingBlock.FACING);
         UUID parentId = parent == null ? null : parent.getUniqueId();
-        if (rotaryJoint != null && !java.util.Objects.equals(jointParentId, parentId)) {
+        if (rotaryJoint != null && !Objects.equals(jointParentId, parentId)) {
             removeRotaryJoint();
         }
         if (rotaryJoint == null || !rotaryJoint.isValid()) {
             createRotaryJoint(level, parent, subLevel, facing);
         }
 
-        if (rotaryJoint != null && rotaryJoint.isValid()) {
-            commandedAngle += RADIANS_PER_TICK;
-            rotaryJoint.setMotor(RotaryConstraintHandle.DEFAULT_AXIS, commandedAngle,
-                    MOTOR_STIFFNESS, MOTOR_DAMPING, false, 0.0);
-            if (level.getGameTime() % 20L == 0L) {
-                setChanged();
+        // A bearing that sits in the world is ticked by the chunk ticker, so it drives the
+        // rotation from here. Bearings on a sub-level drive it in sable$physicsTick instead.
+        if (parent == null && rotaryJoint != null && rotaryJoint.isValid()) {
+            driveRotation(subLevel, null, facing, 1.0 / TICKS_PER_SECOND);
+        }
+    }
+
+    /**
+     * Spins the block attached to this bearing towards {@link #TARGET_ANGULAR_VELOCITY}.
+     * <p>
+     * The rotation is driven by correcting the block's actual angular velocity rather than by a
+     * position servo. A servo needs an absolute target angle, and once that angle was persisted or
+     * accumulated across joint re-creation the target and the joint reference frame disagreed,
+     * which whipped the block around at high speed. A velocity target has no such reference.
+     */
+    private static void driveRotation(ServerSubLevel subLevel, @Nullable ServerSubLevel parent, Direction facing,
+                                      double deltaSeconds) {
+        RigidBodyHandle handle = RigidBodyHandle.of(subLevel);
+        if (handle == null || !handle.isValid()) {
+            return;
+        }
+
+        Vector3d axis = rotationAxis(parent, facing);
+        double currentRate = handle.getAngularVelocity(new Vector3d()).dot(axis);
+        double targetRate = TARGET_ANGULAR_VELOCITY;
+        if (parent != null) {
+            // Keep the same speed relative to the bearing, even when the bearing itself moves.
+            RigidBodyHandle parentHandle = RigidBodyHandle.of(parent);
+            if (parentHandle != null && parentHandle.isValid()) {
+                targetRate += parentHandle.getAngularVelocity(new Vector3d()).dot(axis);
             }
         }
+
+        double maxChange = MAX_ANGULAR_ACCELERATION * Math.max(deltaSeconds, 1.0 / TICKS_PER_SECOND);
+        double correction = Mth.clamp(targetRate - currentRate, -maxChange, maxChange);
+        if (Math.abs(correction) < 1.0E-5) {
+            return;
+        }
+        handle.addLinearAndAngularVelocity(new Vector3d(), new Vector3d(axis).mul(correction));
+    }
+
+    /** The world-space direction the bearing spins its block around. */
+    private static Vector3d rotationAxis(@Nullable ServerSubLevel parent, Direction facing) {
+        Vector3d axis = new Vector3d(facing.getStepX(), facing.getStepY(), facing.getStepZ());
+        if (parent != null) {
+            Quaterniondc orientation = parent.logicalPose().orientation();
+            orientation.transform(axis);
+        }
+        return axis.normalize();
     }
 
     private boolean assembleAttachedBlock(ServerLevel level, Direction facing) {
@@ -134,7 +196,6 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
             ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(
                     level, targetPos, List.of(targetPos.immutable()), bounds);
             subLevelId = subLevel.getUniqueId();
-            commandedAngle = 0.0;
             setChanged();
             return true;
         } catch (RuntimeException exception) {
@@ -207,8 +268,9 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
             rotaryJoint = physicsSystem.getPipeline().addConstraint(parent, subLevel, config);
             if (rotaryJoint != null) {
                 jointParentId = parent == null ? null : parent.getUniqueId();
-                rotaryJoint.setMotor(RotaryConstraintHandle.DEFAULT_AXIS, commandedAngle,
-                        MOTOR_STIFFNESS, MOTOR_DAMPING, false, 0.0);
+                // The joint only has to hold the block on the bearing; rotation is driven by
+                // correcting its angular velocity, so no motor is configured here.
+                rotaryJoint.setContactsEnabled(false);
             }
         } catch (RuntimeException exception) {
             AstroDock.LOGGER.error("Mechanical Bearing at {} could not create its rotary joint", worldPosition,
@@ -254,7 +316,6 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
     private void clearAssemblyState() {
         removeRotaryJoint();
         subLevelId = null;
-        commandedAngle = 0.0;
         setChanged();
     }
 
@@ -264,14 +325,12 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
         if (subLevelId != null) {
             tag.putUUID(SUBLEVEL_ID_KEY, subLevelId);
         }
-        tag.putDouble(ANGLE_KEY, commandedAngle);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         subLevelId = tag.hasUUID(SUBLEVEL_ID_KEY) ? tag.getUUID(SUBLEVEL_ID_KEY) : null;
-        commandedAngle = tag.getDouble(ANGLE_KEY);
         rotaryJoint = null;
     }
 }
