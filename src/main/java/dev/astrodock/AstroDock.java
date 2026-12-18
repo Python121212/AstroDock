@@ -21,6 +21,7 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import dev.astrodock.block.PhysicsAssemblerBlock;
+import dev.astrodock.event.PhysicalBlockInteractionSounds;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -40,7 +41,7 @@ public class AstroDock {
     // Create a Deferred Register to hold CreativeModeTabs which will all be registered under the "astrodock" namespace
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
-    // First-stage assembler: lever interaction only; block physicalization is not implemented yet.
+    // The assembler's lever physicalizes one attached block through Sable.
     public static final DeferredBlock<PhysicsAssemblerBlock> PHYSICS_ASSEMBLER = BLOCKS.register(
             "physics_assembler",
             () -> new PhysicsAssemblerBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()));
@@ -73,6 +74,7 @@ public class AstroDock {
         // Note that this is necessary if and only if we want *this* class (AstroDock) to respond directly to events.
         // Do not add this line if there are no @SubscribeEvent-annotated functions in this class, like onServerStarting() below.
         NeoForge.EVENT_BUS.register(this);
+        NeoForge.EVENT_BUS.register(new PhysicalBlockInteractionSounds());
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
