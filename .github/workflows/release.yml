@@ -50,7 +50,7 @@ jobs:
       - name: Build release JAR
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.value }}
-        run: ./gradlew --no-daemon clean build -Pmod_version="$RELEASE_VERSION"
+        run: ./gradlew --no-daemon build -Pmod_version="$RELEASE_VERSION"
 
       - name: Create GitHub Release and attach JAR
         env:
