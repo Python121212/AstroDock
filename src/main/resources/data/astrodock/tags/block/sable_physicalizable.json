@@ -6,6 +6,7 @@
     "#minecraft:mineable/shovel",
     "#minecraft:mineable/hoe",
     "#minecraft:leaves",
-    "astrodock:physics_assembler"
+    "astrodock:physics_assembler",
+    "astrodock:mechanical_bearing"
   ]
 }
