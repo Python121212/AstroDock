@@ -27,7 +27,6 @@ sourceSets.main.resources {
 
 repositories {
     maven { url = "https://maven.ryanhcode.dev/releases" }
-    maven { url = "https://maven.blamejared.com" }
 }
 
 base {
@@ -106,8 +105,10 @@ dependencies {
     implementation "net.neoforged:neoforge:${neo_version}"
 
     // Sable supplies the moving sub-level physics API. It remains a separate required mod.
-    compileOnly "dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}"
-    localRuntime "dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}"
+    compileOnly("dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}") { transitive = false }
+    localRuntime("dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}") { transitive = false }
+    // The assembly API exposes Sable Companion types; Sable itself bundles this at runtime.
+    compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}") { transitive = false }
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
