@@ -151,13 +151,7 @@
           "texture": "#assembler"
         },
         "down": {
-          "uv": [
-            1.5,
-            4.5,
-            0,
-            10.5
-          ],
-          "texture": "#assembler"
+          "texture": "#metal_side"
         }
       }
     },
@@ -228,13 +222,7 @@
           "texture": "#assembler"
         },
         "down": {
-          "uv": [
-            6,
-            4.5,
-            4.5,
-            10.5
-          ],
-          "texture": "#assembler"
+          "texture": "#metal_side"
         }
       }
     },
@@ -279,32 +267,13 @@
           "texture": "#assembler"
         },
         "east": {
-          "uv": [
-            7.5,
-            3.5,
-            10.5,
-            4.5
-          ],
-          "texture": "#assembler"
+          "texture": "#metal_side"
         },
         "west": {
-          "uv": [
-            7.5,
-            3.5,
-            10.5,
-            4.5
-          ],
-          "texture": "#assembler"
+          "texture": "#metal_side"
         },
         "down": {
-          "uv": [
-            6,
-            4.5,
-            12,
-            7.5
-          ],
-          "rotation": 90,
-          "texture": "#assembler"
+          "texture": "#metal_side"
         }
       }
     },
@@ -357,31 +326,13 @@
           "texture": "#assembler"
         },
         "east": {
-          "uv": [
-            10.5,
-            4.5,
-            7.5,
-            6.5
-          ],
-          "texture": "#assembler"
+          "texture": "#metal_side"
         },
         "west": {
-          "uv": [
-            10.5,
-            4.5,
-            7.5,
-            6.5
-          ],
-          "texture": "#assembler"
+          "texture": "#metal_side"
         },
         "down": {
-          "uv": [
-            7.5,
-            4.5,
-            10.5,
-            7.5
-          ],
-          "texture": "#assembler"
+          "texture": "#metal_side"
         }
       }
     },
