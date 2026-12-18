@@ -4,6 +4,12 @@ import com.mojang.serialization.MapCodec;
 import dev.astrodock.AstroDock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Mirror;
@@ -15,14 +21,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
-import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Empty-hand right-click activated, single-block rotary bearing backed by a Sable rotary constraint.
+ * Single-block rotary bearing, activated by right-click with or without a held item.
  * The bearing face points toward the block it rotates.
  */
 public final class MechanicalBearingBlock extends BaseEntityBlock {
@@ -62,18 +65,38 @@ public final class MechanicalBearingBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hit) {
-        if (!player.mayBuild() || player.isShiftKeyDown()) {
+        if (!canActivate(player)) {
             return InteractionResult.FAIL;
         }
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (level.getBlockEntity(pos) instanceof MechanicalBearingBlockEntity bearing
-                && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            return bearing.toggleAssembly(serverLevel, state.getValue(FACING))
-                    ? InteractionResult.CONSUME : InteractionResult.FAIL;
+        return activateBearing(state, level, pos)
+                ? InteractionResult.CONSUME : InteractionResult.FAIL;
+    }
+
+    @Override
+    public ItemInteractionResult useItemOn(ItemStack itemStack, BlockState state, Level level,
+                                               BlockPos pos, Player player, InteractionHand hand,
+                                               BlockHitResult hit) {
+        if (!canActivate(player)) {
+            return ItemInteractionResult.FAIL;
         }
-        return InteractionResult.PASS;
+        if (level.isClientSide) {
+            return ItemInteractionResult.SUCCESS;
+        }
+        return activateBearing(state, level, pos)
+                ? ItemInteractionResult.CONSUME : ItemInteractionResult.FAIL;
+    }
+
+    private static boolean canActivate(Player player) {
+        return player.mayBuild() && !player.isShiftKeyDown();
+    }
+
+    private static boolean activateBearing(BlockState state, Level level, BlockPos pos) {
+        return level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                && level.getBlockEntity(pos) instanceof MechanicalBearingBlockEntity bearing
+                && bearing.toggleAssembly(serverLevel, state.getValue(FACING));
     }
 
     @Override
