@@ -1,23 +1,29 @@
 # AstroDock
 
-AstroDock is a minimal NeoForge mod project for **Minecraft 1.21.1** (Java 21). The starter mod registers an Astro Shard, an Astro Crystal Block, and an AstroDock creative tab.
+AstroDock は、**Minecraft 1.21.1**（Java 21）向けの NeoForge MOD です。Physics Assembler と AstroDock 専用のクリエイティブタブを追加します。
 
-## Build
+## 現在の機能
 
-1. Install a Java 21 JDK.
-2. Run `./gradlew build` (Windows: `gradlew.bat build`).
-3. The mod JAR is written to `build/libs/astrodock-1.0.0.jar`.
-4. Put the JAR in the `mods` folder of a Minecraft 1.21.1 + NeoForge installation.
+- Physics Assembler はブロックの全6面に設置できます。
+- 右クリックでレバーを上げ下げできます。
+- この段階ではブロックの物理化と超粘着剤は未実装です。
 
-## GitHub Actions and releases
+## ビルド方法
 
-- `.github/workflows/build.yml` builds and validates pushes and pull requests targeting `main`.
-- `.github/workflows/release.yml` builds a versioned JAR and attaches it to a GitHub Release. Create and push a tag such as `v1.0.0`, or run **Build and release** from the Actions tab and enter `1.0.0`. Releases use the format `astrodock-<version>.jar`.
+1. Java 21 の JDK をインストールします。
+2. `./gradlew build` を実行します（Windows の場合は `gradlew.bat build`）。
+3. MOD の JAR は `build/libs/astrodock-1.0.0.jar` に生成されます。
+4. 生成された JAR を、Minecraft 1.21.1 と NeoForge を導入した環境の `mods` フォルダーに配置します。
 
-The release workflow needs the repository Actions setting **Workflow permissions: Read and write permissions** so its `GITHUB_TOKEN` can create Releases.
+## GitHub Actions とリリース
 
-## Mod metadata
+- `.github/workflows/build.yml` は、`main` を対象とする push と pull request でビルド・検証を行います。
+- `.github/workflows/release.yml` は、バージョン付き JAR をビルドし、GitHub Release に添付します。`v1.0.0` のようなタグを作成して push するか、Actions タブから **Build and release** を手動実行し、バージョン `1.0.0` を入力してください。JAR は `astrodock-<version>.jar` という名前でリリースされます。
+
+リリースワークフローが `GITHUB_TOKEN` を使って Release を作成できるように、リポジトリの Actions 設定で **Workflow permissions: Read and write permissions** を有効にしてください。
+
+## MOD 情報
 
 - Minecraft: `1.21.1`
 - NeoForge: `21.1.235`
-- Mod ID: `astrodock`
+- MOD ID: `astrodock`
