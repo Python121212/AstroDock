@@ -55,6 +55,10 @@
       "from": [2, 0.95, 2],
       "to": [14, 12, 14],
       "faces": {
+        "north": {"uv": [2, 4, 14, 16], "texture": "#bearing_side"},
+        "east": {"uv": [2, 4, 14, 16], "texture": "#bearing_side"},
+        "south": {"uv": [2, 4, 14, 16], "texture": "#bearing_side"},
+        "west": {"uv": [2, 4, 14, 16], "texture": "#bearing_side"},
         "up": {"uv": [2, 2, 14, 14], "texture": "#gearbox"},
         "down": {"uv": [2, 2, 14, 14], "texture": "#gearbox"}
       }
