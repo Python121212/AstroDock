@@ -27,6 +27,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import dev.astrodock.block.PhysicsAssemblerBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -50,6 +51,13 @@ public class AstroDock {
     // Creates a new BlockItem with the id "astrodock:astro_crystal_block", combining the namespace and path
     public static final DeferredItem<BlockItem> ASTRO_CRYSTAL_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("astro_crystal_block", ASTRO_CRYSTAL_BLOCK);
 
+    // First-stage assembler: lever interaction only; block physicalization is not implemented yet.
+    public static final DeferredBlock<PhysicsAssemblerBlock> PHYSICS_ASSEMBLER = BLOCKS.register(
+            "physics_assembler",
+            () -> new PhysicsAssemblerBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()));
+    public static final DeferredItem<BlockItem> PHYSICS_ASSEMBLER_ITEM =
+            ITEMS.registerSimpleBlockItem("physics_assembler", PHYSICS_ASSEMBLER);
+
     // Creates a new food item with the id "astrodock:example_id", nutrition 1 and saturation 2
     public static final DeferredItem<Item> ASTRO_SHARD = ITEMS.registerSimpleItem("astro_shard", new Item.Properties().food(new FoodProperties.Builder()
             .alwaysEdible().nutrition(1).saturationModifier(2f).build()));
@@ -58,9 +66,11 @@ public class AstroDock {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_MODE_TABS.register("astrodock_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.astrodock")) //The language key for the title of your CreativeModeTab
             .withTabsBefore(CreativeModeTabs.COMBAT)
-            .icon(() -> ASTRO_SHARD.get().getDefaultInstance())
+            .icon(() -> PHYSICS_ASSEMBLER_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
-                output.accept(ASTRO_SHARD.get()); // Add the example item to the tab. For your own tabs, this method is preferred over the event
+                output.accept(PHYSICS_ASSEMBLER_ITEM.get());
+                output.accept(ASTRO_SHARD.get());
+                output.accept(ASTRO_CRYSTAL_BLOCK_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
