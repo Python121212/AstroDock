@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "up": "astrodock:block/bearing_top",
+    "down": "astrodock:block/gearbox_top",
+    "north": "astrodock:block/mechanical_bearing_side",
+    "south": "astrodock:block/mechanical_bearing_side",
+    "east": "astrodock:block/mechanical_bearing_side",
+    "west": "astrodock:block/mechanical_bearing_side",
+    "particle": "astrodock:block/mechanical_bearing_side"
+  }
+}
