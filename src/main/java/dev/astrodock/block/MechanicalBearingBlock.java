@@ -1,5 +1,6 @@
 package dev.astrodock.block;
 
+import com.mojang.serialization.MapCodec;
 import dev.astrodock.AstroDock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,11 +26,17 @@ import org.jetbrains.annotations.Nullable;
  * The bearing face points toward the block it rotates.
  */
 public final class MechanicalBearingBlock extends BaseEntityBlock {
+    public static final MapCodec<MechanicalBearingBlock> CODEC = simpleCodec(MechanicalBearingBlock::new);
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
     public MechanicalBearingBlock(Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.UP));
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
     }
 
     @Override
