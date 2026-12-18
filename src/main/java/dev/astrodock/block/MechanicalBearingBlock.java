@@ -22,7 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Redstone-powered, single-block rotary bearing backed by a Sable rotary constraint.
+ * Empty-hand right-click activated, single-block rotary bearing backed by a Sable rotary constraint.
  * The bearing face points toward the block it rotates.
  */
 public final class MechanicalBearingBlock extends BaseEntityBlock {
@@ -62,6 +62,17 @@ public final class MechanicalBearingBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                 Player player, BlockHitResult hit) {
+        if (!player.mayBuild() || player.isShiftKeyDown()) {
+            return InteractionResult.FAIL;
+        }
+        if (level.isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+        if (level.getBlockEntity(pos) instanceof MechanicalBearingBlockEntity bearing
+                && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            return bearing.toggleAssembly(serverLevel, state.getValue(FACING))
+                    ? InteractionResult.CONSUME : InteractionResult.FAIL;
+        }
         return InteractionResult.PASS;
     }
 
@@ -84,7 +95,7 @@ public final class MechanicalBearingBlock extends BaseEntityBlock {
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide
                 && level.getBlockEntity(pos) instanceof MechanicalBearingBlockEntity bearing) {
-            bearing.onBearingRemoved();
+            bearing.onBearingRemoved(state.getValue(FACING));
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

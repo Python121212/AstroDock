@@ -10,12 +10,14 @@ import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3d;
@@ -34,7 +36,6 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
 
     private UUID subLevelId;
     private double commandedAngle;
-    private boolean wasPowered;
     private RotaryConstraintHandle rotaryJoint;
 
     public MechanicalBearingBlockEntity(BlockPos pos, BlockState state) {
@@ -48,34 +49,38 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         }
     }
 
-    private void tickServer(ServerLevel level, BlockState state) {
-        boolean powered = level.hasNeighborSignal(worldPosition);
-        if (powered != wasPowered) {
-            wasPowered = powered;
-            setChanged();
-            if (powered && subLevelId == null) {
-                assembleAttachedBlock(level, state.getValue(MechanicalBearingBlock.FACING));
-            }
+    /** Toggles the bearing's single-block assembly from an empty-hand click. */
+    public boolean toggleAssembly(ServerLevel level, Direction facing) {
+        if (subLevelId == null) {
+            return assembleAttachedBlock(level, facing);
         }
 
+        ServerSubLevel subLevel = findSubLevel(level);
+        if (subLevel == null || subLevel.isRemoved()) {
+            clearAssemblyState();
+            return assembleAttachedBlock(level, facing);
+        }
+
+        return disassembleAttachedBlock(level, subLevel, facing);
+    }
+
+    private void tickServer(ServerLevel level, BlockState state) {
         if (subLevelId == null) {
             return;
         }
 
         ServerSubLevel subLevel = findSubLevel(level);
         if (subLevel == null || subLevel.isRemoved()) {
-            subLevelId = null;
-            commandedAngle = 0.0;
-            rotaryJoint = null;
-            setChanged();
+            clearAssemblyState();
             return;
         }
 
+        Direction facing = state.getValue(MechanicalBearingBlock.FACING);
         if (rotaryJoint == null || !rotaryJoint.isValid()) {
-            createRotaryJoint(level, subLevel, state.getValue(MechanicalBearingBlock.FACING));
+            createRotaryJoint(level, subLevel, facing);
         }
 
-        if (rotaryJoint != null && rotaryJoint.isValid() && powered) {
+        if (rotaryJoint != null && rotaryJoint.isValid()) {
             commandedAngle += RADIANS_PER_TICK;
             rotaryJoint.setMotor(RotaryConstraintHandle.DEFAULT_AXIS, commandedAngle,
                     MOTOR_STIFFNESS, MOTOR_DAMPING, false, 0.0);
@@ -85,16 +90,16 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         }
     }
 
-    private void assembleAttachedBlock(ServerLevel level, Direction facing) {
+    private boolean assembleAttachedBlock(ServerLevel level, Direction facing) {
         BlockPos targetPos = worldPosition.relative(facing);
         if (!level.hasChunkAt(targetPos)) {
-            return;
+            return false;
         }
 
         BlockState targetState = level.getBlockState(targetPos);
         if (targetState.isAir() || targetState.getDestroySpeed(level, targetPos) < 0.0F
                 || Sable.HELPER.getContaining(level, targetPos) != null) {
-            return;
+            return false;
         }
 
         BoundingBox3i bounds = new BoundingBox3i(
@@ -106,9 +111,50 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
             subLevelId = subLevel.getUniqueId();
             commandedAngle = 0.0;
             setChanged();
+            return true;
         } catch (RuntimeException exception) {
             AstroDock.LOGGER.error("Mechanical Bearing at {} could not assemble block at {}", worldPosition, targetPos,
                     exception);
+            return false;
+        }
+    }
+
+    private boolean disassembleAttachedBlock(ServerLevel level, ServerSubLevel subLevel, Direction facing) {
+        BlockPos destination = worldPosition.relative(facing);
+        if (!level.getBlockState(destination).canBeReplaced()) {
+            return false;
+        }
+
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null) {
+            return false;
+        }
+
+        SubLevelPhysicsSystem physicsSystem = SubLevelPhysicsSystem.get(level);
+        if (physicsSystem != null) {
+            physicsSystem.getPipeline().resetVelocity(subLevel);
+        }
+        removeRotaryJoint();
+
+        BlockPos plotBlock = subLevel.getPlot().getCenterBlock();
+        List<BlockPos> blocks = List.of(plotBlock.immutable());
+        BoundingBox3i bounds = new BoundingBox3i(
+                plotBlock.getX() - 1, plotBlock.getY() - 1, plotBlock.getZ() - 1,
+                plotBlock.getX() + 1, plotBlock.getY() + 1, plotBlock.getZ() + 1);
+        SubLevelAssemblyHelper.AssemblyTransform transform = new SubLevelAssemblyHelper.AssemblyTransform(
+                plotBlock, destination, 0, Rotation.NONE, level);
+
+        try {
+            SubLevelAssemblyHelper.moveOtherStuff(level, transform, blocks, bounds);
+            SubLevelAssemblyHelper.moveTrackingPoints(level, bounds, null, transform);
+            SubLevelAssemblyHelper.moveBlocks(level, transform, blocks);
+            container.removeSubLevel(subLevel, SubLevelRemovalReason.REMOVED);
+            clearAssemblyState();
+            return true;
+        } catch (RuntimeException exception) {
+            AstroDock.LOGGER.error("Mechanical Bearing at {} could not disassemble its block", worldPosition,
+                    exception);
+            return false;
         }
     }
 
@@ -156,18 +202,28 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         return subLevel instanceof ServerSubLevel serverSubLevel ? serverSubLevel : null;
     }
 
-    public void onBearingRemoved() {
-        if (level instanceof ServerLevel serverLevel) {
+    public void onBearingRemoved(Direction facing) {
+        if (level instanceof ServerLevel serverLevel && subLevelId != null) {
             ServerSubLevel subLevel = findSubLevel(serverLevel);
-            SubLevelPhysicsSystem physicsSystem = SubLevelPhysicsSystem.get(serverLevel);
-            if (subLevel != null && physicsSystem != null) {
-                physicsSystem.getPipeline().resetVelocity(subLevel);
+            if (subLevel != null && !subLevel.isRemoved()) {
+                disassembleAttachedBlock(serverLevel, subLevel, facing);
             }
         }
+        removeRotaryJoint();
+    }
+
+    private void removeRotaryJoint() {
         if (rotaryJoint != null && rotaryJoint.isValid()) {
             rotaryJoint.remove();
         }
         rotaryJoint = null;
+    }
+
+    private void clearAssemblyState() {
+        removeRotaryJoint();
+        subLevelId = null;
+        commandedAngle = 0.0;
+        setChanged();
     }
 
     @Override
@@ -184,8 +240,6 @@ public final class MechanicalBearingBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         subLevelId = tag.hasUUID(SUBLEVEL_ID_KEY) ? tag.getUUID(SUBLEVEL_ID_KEY) : null;
         commandedAngle = tag.getDouble(ANGLE_KEY);
-        wasPowered = false;
         rotaryJoint = null;
     }
-
 }
