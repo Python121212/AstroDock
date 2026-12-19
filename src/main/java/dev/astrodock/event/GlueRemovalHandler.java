@@ -34,6 +34,7 @@ public class GlueRemovalHandler {
 
         final BlockPos pos = event.getPos();
         if (!GlueData.get(serverLevel).removeContaining(pos)) {
+            player.displayClientMessage(Component.translatable("message.astrodock.glue_none"), true);
             return;
         }
         serverLevel.playSound(null, pos, SoundEvents.SLIME_BLOCK_BREAK, SoundSource.PLAYERS, 0.6F, 1.0F);

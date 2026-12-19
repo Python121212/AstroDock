@@ -119,12 +119,21 @@ public class SuperAdhesiveItem extends Item {
             return InteractionResult.PASS;
         }
         if (player.isShiftKeyDown()) {
-            // Sneak-click throws away a selection that was started by mistake.
+            // Sneak-click throws away a selection that was started by mistake, or peels the glue
+            // off the block when nothing is selected.
             if (!level.isClientSide) {
-                final boolean had = selectedCorner(stack) != null;
-                clearCorner(stack);
-                if (had) {
+                if (selectedCorner(stack) != null) {
+                    clearCorner(stack);
                     message(player, "message.astrodock.glue_cancelled");
+                } else if (level instanceof ServerLevel serverLevel) {
+                    if (GlueData.get(serverLevel).removeContaining(clicked)) {
+                        serverLevel.playSound(null, clicked, SoundEvents.SLIME_BLOCK_BREAK,
+                                SoundSource.PLAYERS, 0.6F, 1.0F);
+                        message(player, "message.astrodock.glue_removed");
+                        GlueSync.broadcast(serverLevel);
+                    } else {
+                        message(player, "message.astrodock.glue_none");
+                    }
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

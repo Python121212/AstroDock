@@ -50,7 +50,7 @@
   "hud.astrodock.coil_charge": "蓄電 %1$s/%2$s 単位 ・ 発電 %3$s FE/t（%4$s W）",
   "hud.astrodock.handle_turn": "1クリック %1$s単位 ・ 1回転 %2$s単位（%3$s FE）",
   "item.astrodock.super_adhesive": "強力接着剤",
-  "tooltip.astrodock.super_adhesive": "片方の角を右クリックし、反対側の角を右クリックすると\n範囲を接着します（最大1,024ブロック）。\n接着した範囲は物理アセンブラのレバーで\n1つの物体として動きます。\nしゃがみ＋右クリックで選択解除、左クリックで剥がします。",
+  "tooltip.astrodock.super_adhesive": "片方の角を右クリックし、反対側の角を右クリックすると\n範囲を接着します（最大1,024ブロック）。\n接着した範囲は物理アセンブラのレバーで\n1つの物体として動きます。\nしゃがみ＋右クリックで解除、左クリックで剥がします。\n全消しは /astrodock glue clear。",
   "tooltip.astrodock.super_adhesive.corner": "1点目: %1$s, %2$s, %3$s",
   "message.astrodock.glue_corner": "1点目を指定しました。反対側の角を右クリックしてください。",
   "message.astrodock.glue_done": "%1$sブロックを接着しました。",
@@ -60,5 +60,10 @@
   "message.astrodock.glue_removed": "接着を剥がしました。",
   "message.astrodock.glue_empty": "チューブが空になりました。",
   "message.astrodock.assemble_glued": "接着した %1$s ブロックを物理化しました。",
-  "message.astrodock.assemble_failed": "この構造は物理化できませんでした。"
+  "message.astrodock.assemble_failed": "この構造は物理化できませんでした。",
+  "message.astrodock.glue_none": "ここには接着がありません。",
+  "command.astrodock.glue_list": "このディメンションの接着範囲: %1$s 件",
+  "command.astrodock.glue_here": "ここを含む範囲: %1$s 〜 %2$s（%3$s ブロック）",
+  "command.astrodock.glue_cleared": "接着を %1$s 件すべて剥がしました。",
+  "command.astrodock.glue_cleared_near": "半径 %2$s ブロック以内の接着を %1$s 件剥がしました。"
 }

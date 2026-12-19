@@ -50,7 +50,7 @@
   "hud.astrodock.coil_charge": "Charge %1$s / %2$s units  ·  output %3$s FE/t (%4$s W)",
   "hud.astrodock.handle_turn": "1 click = %1$s unit  ·  1 turn = %2$s units (%3$s FE)",
   "item.astrodock.super_adhesive": "Super Adhesive",
-  "tooltip.astrodock.super_adhesive": "Right-click one corner, then the opposite corner,\nto glue a box of blocks (up to 1,024 blocks).\nA glued box moves as one piece when the\nPhysics Assembler's lever is pulled.\nSneak-right-click cancels, left-click peels.",
+  "tooltip.astrodock.super_adhesive": "Right-click one corner, then the opposite corner,\nto glue a box of blocks (up to 1,024 blocks).\nA glued box moves as one piece when the\nPhysics Assembler's lever is pulled.\nSneak-right-click cancels, left-click peels.\nClear everything with /astrodock glue clear.",
   "tooltip.astrodock.super_adhesive.corner": "First corner: %1$s, %2$s, %3$s",
   "message.astrodock.glue_corner": "First corner set. Right-click the opposite corner.",
   "message.astrodock.glue_done": "Glued %1$s blocks together.",
@@ -60,5 +60,10 @@
   "message.astrodock.glue_removed": "Glue removed.",
   "message.astrodock.glue_empty": "The tube is empty.",
   "message.astrodock.assemble_glued": "Physicalized %1$s glued blocks.",
-  "message.astrodock.assemble_failed": "The assembler could not physicalize this build."
+  "message.astrodock.assemble_failed": "The assembler could not physicalize this build.",
+  "message.astrodock.glue_none": "Nothing is glued here.",
+  "command.astrodock.glue_list": "Glued boxes in this dimension: %1$s",
+  "command.astrodock.glue_here": "Box around you: %1$s to %2$s (%3$s blocks)",
+  "command.astrodock.glue_cleared": "Peeled off all %1$s glued boxes.",
+  "command.astrodock.glue_cleared_near": "Peeled off %1$s glued boxes within %2$s blocks."
 }
