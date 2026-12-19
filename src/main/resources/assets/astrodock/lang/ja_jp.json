@@ -31,5 +31,6 @@
   "guide.astrodock.coil.1": "近くで磁石を回すと磁束が変化して発電します。",
   "guide.astrodock.coil.2": "蓄電量はコンパレーターで0〜15として読めます。",
   "guide.astrodock.coil.3": "連結すると巻き数が増え、1回転あたりの発電量が上がります。",
-  "tooltip.astrodock.guide_hint": "W長押し: 使い方ガイドを開く"
+  "tooltip.astrodock.guide_hint": "W: ガイドを開く（ワールドではしゃがみ＋右クリック）",
+  "message.astrodock.guide_none": "ガイドできるブロックがありません。AstroDockのブロックを見るか、アイテムを持ってください。"
 }
