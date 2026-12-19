@@ -10,7 +10,7 @@
   "tooltip.astrodock.magnet": "Red face is the north pole, blue is the south pole.\nDropped iron items are pulled towards the nearest pole.\nConnected magnets are stronger.",
   "tooltip.astrodock.coil": "Generates charge from a changing magnetic flux.\nSpin a magnet nearby with a bearing.\nConnected coils add turns.\nComparators read the stored charge.",
   "guide.astrodock.title": "AstroDock Guide",
-  "guide.astrodock.hint": "ESC: back  |  Drag: rotate  |  Scroll: zoom",
+  "guide.astrodock.hint": "ESC: back",
   "guide.astrodock.play": "> Play",
   "guide.astrodock.pause": "|| Pause",
   "guide.astrodock.restart": "<< Restart",

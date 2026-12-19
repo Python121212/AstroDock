@@ -10,7 +10,7 @@
   "tooltip.astrodock.magnet": "赤い面がN極、青い面がS極です。\n落ちている鉄系アイテムを近い極へ引き寄せます。\n面でつなげると強くなります。",
   "tooltip.astrodock.coil": "磁束の変化から発電します。\n近くの磁石をベアリングで回してください。\n連結すると巻き数が増えます。\nコンパレーターで蓄電量を読めます。",
   "guide.astrodock.title": "AstroDock ガイド",
-  "guide.astrodock.hint": "ESC: 戻る  /  ドラッグ: 回転  /  スクロール: 拡大",
+  "guide.astrodock.hint": "ESC: 戻る",
   "guide.astrodock.play": "> 再生",
   "guide.astrodock.pause": "|| 一時停止",
   "guide.astrodock.restart": "<< 最初から",
