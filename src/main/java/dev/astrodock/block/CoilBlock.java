@@ -69,18 +69,6 @@ public final class CoilBlock extends BaseEntityBlock {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
-                                              BlockHitResult hit) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof CoilBlockEntity coil) {
-            player.displayClientMessage(Component.translatable("message.astrodock.coil_status",
-                    coil.getTurns(), coil.getField(), String.format(java.util.Locale.ROOT, "%.2f", coil.getFlux()),
-                    String.format(java.util.Locale.ROOT, "%.1f", coil.getEnergyUnits()),
-                    coil.getCapacityUnits()), true);
-        }
-        return InteractionResult.sidedSuccess(level.isClientSide);
-    }
-
     /** A comparator reads how full the coil is, which makes the generator visible without extra blocks. */
     @Override
     protected boolean hasAnalogOutputSignal(BlockState state) {

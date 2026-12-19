@@ -4,7 +4,6 @@
   "block.astrodock.magnet": "Magnet",
   "itemGroup.astrodock": "AstroDock",
   "block.astrodock.coil": "Coil",
-  "message.astrodock.coil_status": "Coil: %1$s turns / field %2$s / flux %3$s / charge %4$s of %5$s units",
   "tooltip.astrodock.physics_assembler": "Lower the lever to physicalize this block\nand the block it is attached to.\nPhysicalized blocks can be punched around.",
   "tooltip.astrodock.mechanical_bearing": "Empty-hand right click spins the block in front of it\nat 4 rotations per minute.\nRight click again to put it back.\nWorks while physicalized, too.",
   "tooltip.astrodock.magnet": "Red face is the north pole, blue is the south pole.\nDropped iron items are pulled towards the nearest pole.\nConnected magnets are stronger.",
@@ -41,5 +40,11 @@
   "guide.astrodock.scene.handle": "Hand Crank",
   "guide.astrodock.handle.1": "Put a coil next to the handle, then right-click to turn it.",
   "guide.astrodock.handle.2": "Each hand turn sends one unit of electricity into the coil.",
-  "guide.astrodock.handle.3": "Read the charge with a comparator or by right-clicking the coil."
+  "guide.astrodock.handle.3": "Read the charge with a comparator or by right-clicking the coil.",
+  "item.astrodock.mechanical_goggles": "Mechanical Goggles",
+  "tooltip.astrodock.mechanical_goggles": "Wear them to read AstroDock blocks:\nlook at a coil, magnet or crank\nand its numbers appear above the hotbar.",
+  "hud.astrodock.coil": "Coil %1$s turns / field %2$s / flux %3$s / charge %4$s of %5$s units",
+  "hud.astrodock.magnet": "Magnet strength %1$s",
+  "hud.astrodock.handle": "Crank: coils nearby %1$s of %2$s units",
+  "hud.astrodock.handle_none": "Crank: no coil nearby"
 }
