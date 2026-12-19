@@ -4,5 +4,9 @@
   "block.astrodock.magnet": "磁石",
   "itemGroup.astrodock": "AstroDock",
   "block.astrodock.coil": "コイル",
-  "message.astrodock.coil_status": "コイル: %1$s 巻 / 磁場 %2$s / 磁束 %3$s / 蓄電 %4$s/%5$s"
+  "message.astrodock.coil_status": "コイル: %1$s 巻 / 磁場 %2$s / 磁束 %3$s / 蓄電 %4$s/%5$s",
+  "tooltip.astrodock.physics_assembler": "レバーを下げると、本体と取り付け先の\nブロック1個が物理化されます。\n物理化したブロックはパンチで動かせます。",
+  "tooltip.astrodock.mechanical_bearing": "空手で右クリックすると、向いている面の\nブロックを毎分4回転で回します。\nもう一度右クリックで元の位置に戻ります。\n物理化した状態でも動作します。",
+  "tooltip.astrodock.magnet": "赤い面がN極、青い面がS極です。\n落ちている鉄系アイテムを近い極へ引き寄せます。\n面でつなげると強くなります。",
+  "tooltip.astrodock.coil": "磁束の変化から発電します。\n近くの磁石をベアリングで回してください。\n連結すると巻き数が増えます。\nコンパレーターで蓄電量を読めます。"
 }

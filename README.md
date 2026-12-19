@@ -22,6 +22,17 @@ AstroDock は、**Minecraft 1.21.1**（Java 21）向けの NeoForge MOD です�
 - 今後、この蓄電を使って電気（動力）を取り出せるようにする予定です。
 
 
+## 使い方の表示（ツールチップ / Ponder for KubeJS）
+
+- 各ブロックのアイテムには、使用手順をツールチップで表示します（`tooltip.astrodock.*`、日英対応）。
+- **Ponder for KubeJS 連携**: `kubejs/client_scripts/astrodock_ponder.js` に、全4ブロックのPonderシーンを用意しています。
+  1. `mods` に KubeJS / Create / Ponder for KubeJS を入れる（Ponder for KubeJS は Create が前提です）
+  2. `kubejs/client_scripts/astrodock_ponder.js` をインスタンスの `kubejs/client_scripts/` にコピー
+  3. ゲーム内で `/kubejs reload client_scripts` を実行
+  4. インベントリでブロックにカーソルを合わせ、`W` 長押しでPonderを開く
+- シーン内容: Physics Assembler（レバーで物理化・パンチで移動）、Mechanical Bearing（毎分4回転・戻し方・物理化時）、磁石（N/S極・鉄アイテム吸引・連結強化）、コイル（磁束変化による発電・コンパレーター・連結で巻き数増）。
+- AstroDock のブロックは Sable のサブレベルを使うため、Ponder のシーン内では実際の物理・回転は動きません。スクリプト内ではブロックの置き換えとテキストで挙動を説明しています（1.19以降の `Ponder.tags` / `Ponder.registry` 記法）。
+
 ## ビルド方法
 
 1. Java 21 の JDK をインストールします。

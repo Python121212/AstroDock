@@ -29,6 +29,7 @@ import dev.astrodock.block.MechanicalBearingBlock;
 import dev.astrodock.block.MechanicalBearingBlockEntity;
 import dev.astrodock.block.PhysicsAssemblerBlock;
 import dev.astrodock.event.PhysicalBlockInteractionSounds;
+import dev.astrodock.item.TooltipBlockItem;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -55,13 +56,15 @@ public class AstroDock {
             "physics_assembler",
             () -> new PhysicsAssemblerBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()));
     public static final DeferredItem<BlockItem> PHYSICS_ASSEMBLER_ITEM =
-            ITEMS.registerSimpleBlockItem("physics_assembler", PHYSICS_ASSEMBLER);
+            ITEMS.registerItem("physics_assembler", properties -> new TooltipBlockItem(PHYSICS_ASSEMBLER.get(),
+                    properties, "tooltip.astrodock.physics_assembler"));
 
     public static final DeferredBlock<MechanicalBearingBlock> MECHANICAL_BEARING = BLOCKS.register(
             "mechanical_bearing",
             () -> new MechanicalBearingBlock(BlockBehaviour.Properties.of().strength(3.0F)));
     public static final DeferredItem<BlockItem> MECHANICAL_BEARING_ITEM =
-            ITEMS.registerSimpleBlockItem("mechanical_bearing", MECHANICAL_BEARING);
+            ITEMS.registerItem("mechanical_bearing", properties -> new TooltipBlockItem(MECHANICAL_BEARING.get(),
+                    properties, "tooltip.astrodock.mechanical_bearing"));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MechanicalBearingBlockEntity>>
             MECHANICAL_BEARING_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("mechanical_bearing",
                     () -> BlockEntityType.Builder.of(MechanicalBearingBlockEntity::new, MECHANICAL_BEARING.get()).build(null));
@@ -71,7 +74,8 @@ public class AstroDock {
             "magnet",
             () -> new MagnetBlock(BlockBehaviour.Properties.of().strength(3.0F)));
     public static final DeferredItem<BlockItem> MAGNET_ITEM =
-            ITEMS.registerSimpleBlockItem("magnet", MAGNET);
+            ITEMS.registerItem("magnet", properties -> new TooltipBlockItem(MAGNET.get(),
+                    properties, "tooltip.astrodock.magnet"));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MagnetBlockEntity>>
             MAGNET_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("magnet",
                     () -> BlockEntityType.Builder.of(MagnetBlockEntity::new, MAGNET.get()).build(null));
@@ -81,7 +85,8 @@ public class AstroDock {
             "coil",
             () -> new CoilBlock(BlockBehaviour.Properties.of().strength(3.0F)));
     public static final DeferredItem<BlockItem> COIL_ITEM =
-            ITEMS.registerSimpleBlockItem("coil", COIL);
+            ITEMS.registerItem("coil", properties -> new TooltipBlockItem(COIL.get(),
+                    properties, "tooltip.astrodock.coil"));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoilBlockEntity>>
             COIL_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("coil",
                     () -> BlockEntityType.Builder.of(CoilBlockEntity::new, COIL.get()).build(null));
