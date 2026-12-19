@@ -28,7 +28,7 @@
   "guide.astrodock.magnet.1": "The red face is the N pole, the blue face is the S pole.",
   "guide.astrodock.magnet.2": "Dropped iron items are pulled toward the nearest pole.",
   "guide.astrodock.magnet.3": "Placing magnets face to face makes the field wider and stronger.",
-  "guide.astrodock.coil.1": "Spinning a magnet nearby changes the flux and generates charge.",
+  "guide.astrodock.coil.1": "Spinning a magnet inside the coil ring changes the flux and generates charge.",
   "guide.astrodock.coil.2": "A comparator reads the stored charge from 0 to 15.",
   "guide.astrodock.coil.3": "Connected coils add turns, so more charge per rotation.",
   "tooltip.astrodock.guide_hint": "W: open the guide (in the world: sneak + right-click)",

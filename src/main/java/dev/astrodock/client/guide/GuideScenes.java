@@ -173,25 +173,52 @@ public final class GuideScenes {
                 new ItemStack(AstroDock.COIL_ITEM.get()), CENTER, 250.0D);
         plate(scene);
 
-        // A row of coils with the winding axis pointing up, so the magnet can spin above them.
-        scene.block(new BlockPos(1, 0, 2), coilState(Direction.UP));
-        scene.block(new BlockPos(2, 0, 2), coilState(Direction.UP));
-        scene.block(new BlockPos(3, 0, 2), coilState(Direction.UP));
-
         final BlockState spinning = AstroDock.MAGNET.get().defaultBlockState()
                 .setValue(MagnetBlock.FACING, Direction.NORTH);
-        scene.block(new BlockPos(2, 1, 2), spinning).spin(30.0D, 245.0D, 0.0F, 2880.0F);
+        // The magnet spins in the middle of the ring, floating a little so it stays readable.
+        scene.block(new BlockPos(2, 0, 2), spinning)
+                .offsetAt(new Vec3(0.0D, 0.62D, 0.0D))
+                .spin(30.0D, 245.0D, 0.0F, 2880.0F);
 
-        // Two more coils arrive later to explain that connected coils add turns.
-        scene.block(new BlockPos(2, 0, 1), coilState(Direction.UP)).appearAt(150.0D);
-        scene.block(new BlockPos(2, 0, 3), coilState(Direction.UP)).appearAt(150.0D);
+        // A ring of coils around the magnet, which is the setup the mod expects for induction.
+        int index = 0;
+        for (int x = 1; x <= 3; x++) {
+            for (int z = 1; z <= 3; z++) {
+                if (x == 2 && z == 2) {
+                    continue;
+                }
+                scene.block(new BlockPos(x, 0, z), coilState(ringFacing(x, z)))
+                        .appearAt(8.0D + index * 4.0D);
+                index++;
+            }
+        }
 
-        scene.gauge(55.0D, 150.0D, 0.04D, 0.48D);
-        scene.gauge(150.0D, 240.0D, 0.48D, 0.96D);
+        // Coils added outside the ring keep raising the turn count.
+        scene.block(new BlockPos(2, 0, 0), coilState(Direction.SOUTH)).appearAt(160.0D);
+        scene.block(new BlockPos(2, 0, 4), coilState(Direction.NORTH)).appearAt(160.0D);
+        scene.block(new BlockPos(0, 0, 2), coilState(Direction.EAST)).appearAt(170.0D);
+        scene.block(new BlockPos(4, 0, 2), coilState(Direction.WEST)).appearAt(170.0D);
+
+        scene.gauge(60.0D, 160.0D, 0.06D, 0.5D);
+        scene.gauge(160.0D, 240.0D, 0.5D, 0.96D);
         scene.caption(20.0D, 95.0D);
         scene.caption(95.0D, 165.0D);
         scene.caption(165.0D, 245.0D);
         return scene;
+    }
+
+    /** Coils face the magnet in the middle of the ring, so their winding axis points inwards. */
+    private static Direction ringFacing(final int x, final int z) {
+        if (x == 1) {
+            return Direction.EAST;
+        }
+        if (x == 3) {
+            return Direction.WEST;
+        }
+        if (z == 1) {
+            return Direction.SOUTH;
+        }
+        return Direction.NORTH;
     }
 
     private static BlockState assemblerState(final boolean leverRaised) {
