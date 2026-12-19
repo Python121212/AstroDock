@@ -19,12 +19,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 
@@ -135,12 +135,14 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
     }
 
     /**
-     * Spins the block attached to this bearing towards {@link #TARGET_ANGULAR_VELOCITY}.
+     * Turns the block attached to this bearing one step about its own centre.
      * <p>
-     * The rotation is driven by correcting the block's actual angular velocity rather than by a
-     * position servo. A servo needs an absolute target angle, and once that angle was persisted or
-     * accumulated across joint re-creation the target and the joint reference frame disagreed,
-     * which whipped the block around at high speed. A velocity target has no such reference.
+     * The pose is set directly instead of only nudging the block's angular velocity. Adding
+     * angular velocity alone left the block to the solver: gravity, the joint and any contact
+     * could take that velocity away again, which is why the block turned a quarter of the way
+     * and then sat there. Writing the pose keeps the bearing turning whatever the block weighs
+     * or leans on, while the joint still holds the block on the bearing and keeps its contacts
+     * off the world.
      */
     private static void driveRotation(ServerSubLevel subLevel, @Nullable ServerSubLevel parent, Direction facing,
                                       double deltaSeconds) {
@@ -150,22 +152,39 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
         }
 
         Vector3d axis = rotationAxis(parent, facing);
-        double currentRate = handle.getAngularVelocity(new Vector3d()).dot(axis);
-        double targetRate = TARGET_ANGULAR_VELOCITY;
+        double step = TARGET_ANGULAR_VELOCITY * Math.max(deltaSeconds, 1.0 / TICKS_PER_SECOND);
+
+        // The pivot is the middle of the attached block, the same point the joint holds.
+        var pose = subLevel.logicalPose();
+        BlockPos plotAnchor = subLevel.getPlot().getCenterBlock();
+        Vector3d pivot = new Vector3d(plotAnchor.getX() + 0.5, plotAnchor.getY() + 0.5, plotAnchor.getZ() + 0.5);
+        pose.transformPosition(pivot);
+
+        Quaterniond turn = new Quaterniond().fromAxisAngleRad(axis, step);
+        Vector3d position = new Vector3d(pose.position()).sub(pivot).rotate(turn).add(pivot);
+        Quaterniond orientation = turn.mul(new Quaterniond(pose.orientation()));
+
+        Vector3d wanted = new Vector3d(axis).mul(TARGET_ANGULAR_VELOCITY);
         if (parent != null) {
-            // Keep the same speed relative to the bearing, even when the bearing itself moves.
             RigidBodyHandle parentHandle = RigidBodyHandle.of(parent);
             if (parentHandle != null && parentHandle.isValid()) {
-                targetRate += parentHandle.getAngularVelocity(new Vector3d()).dot(axis);
+                // Keep the same speed relative to the bearing, even when the bearing itself moves.
+                wanted.add(new Vector3d(axis).mul(parentHandle.getAngularVelocity(new Vector3d()).dot(axis)));
             }
         }
 
-        double maxChange = MAX_ANGULAR_ACCELERATION * Math.max(deltaSeconds, 1.0 / TICKS_PER_SECOND);
-        double correction = Mth.clamp(targetRate - currentRate, -maxChange, maxChange);
-        if (Math.abs(correction) < 1.0E-5) {
-            return;
+        handle.teleport(position, orientation);
+
+        // Velocities are read back after the teleport, so a teleport that clears them cannot
+        // leave the block with a stale speed. The block then carries the turn it was given.
+        Vector3d linear = new Vector3d();
+        if (parent == null) {
+            // A world-mounted bearing does not travel, so leftover falling speed is dropped
+            // instead of letting it fight the joint every step.
+            linear.set(handle.getLinearVelocity(new Vector3d())).negate();
         }
-        handle.addLinearAndAngularVelocity(new Vector3d(), new Vector3d(axis).mul(correction));
+        Vector3d angular = wanted.sub(handle.getAngularVelocity(new Vector3d()));
+        handle.addLinearAndAngularVelocity(linear, angular);
     }
 
     /** The world-space direction the bearing spins its block around. */
