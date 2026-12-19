@@ -8,10 +8,17 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -30,6 +37,7 @@ import dev.astrodock.block.MechanicalBearingBlock;
 import dev.astrodock.block.MechanicalBearingBlockEntity;
 import dev.astrodock.block.PhysicsAssemblerBlock;
 import dev.astrodock.event.PhysicalBlockInteractionSounds;
+import dev.astrodock.item.TooltipArmorItem;
 import dev.astrodock.item.TooltipBlockItem;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -49,6 +57,9 @@ public class AstroDock {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    // Armor material for the Mechanical Goggles.
+    public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
+            DeferredRegister.create(Registries.ARMOR_MATERIAL, MODID);
     // Create a Deferred Register to hold CreativeModeTabs which will all be registered under the "astrodock" namespace
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
@@ -92,6 +103,24 @@ public class AstroDock {
             COIL_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("coil",
                     () -> BlockEntityType.Builder.of(CoilBlockEntity::new, COIL.get()).build(null));
 
+    public static final DeferredHolder<ArmorMaterial, ArmorMaterial> MECHANICAL_GOGGLES_MATERIAL =
+            ARMOR_MATERIALS.register("mechanical_goggles", () -> new ArmorMaterial(
+                    java.util.Map.of(ArmorItem.Type.HELMET, 1),
+                    15,
+                    SoundEvents.ARMOR_EQUIP_LEATHER,
+                    () -> Ingredient.of(Items.COPPER_INGOT),
+                    java.util.List.of(new ArmorMaterial.Layer(
+                            ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "mechanical_goggles"))),
+                    0.0F,
+                    0.0F));
+
+    // Goggles that read AstroDock blocks in the HUD while worn.
+    public static final DeferredItem<ArmorItem> MECHANICAL_GOGGLES_ITEM =
+            ITEMS.registerItem("mechanical_goggles", properties -> new TooltipArmorItem(
+                    MECHANICAL_GOGGLES_MATERIAL, ArmorItem.Type.HELMET,
+                    properties.durability(ArmorItem.Type.HELMET.getDurability(11)),
+                    "tooltip.astrodock.mechanical_goggles"));
+
     // Hand crank; every turn pushes one unit of electricity into the coils that touch it.
     public static final DeferredBlock<HandleBlock> HANDLE = BLOCKS.register(
             "handle",
@@ -111,6 +140,7 @@ public class AstroDock {
                 output.accept(MAGNET_ITEM.get());
                 output.accept(COIL_ITEM.get());
                 output.accept(HANDLE_ITEM.get());
+                output.accept(MECHANICAL_GOGGLES_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
@@ -124,6 +154,7 @@ public class AstroDock {
         // Register the Deferred Register to the mod event bus so items get registered
         ITEMS.register(modEventBus);
         BLOCK_ENTITY_TYPES.register(modEventBus);
+        ARMOR_MATERIALS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
 
