@@ -21,6 +21,8 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import dev.astrodock.block.MagnetBlock;
+import dev.astrodock.block.MagnetBlockEntity;
 import dev.astrodock.block.MechanicalBearingBlock;
 import dev.astrodock.block.MechanicalBearingBlockEntity;
 import dev.astrodock.block.PhysicsAssemblerBlock;
@@ -62,6 +64,16 @@ public class AstroDock {
             MECHANICAL_BEARING_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("mechanical_bearing",
                     () -> BlockEntityType.Builder.of(MechanicalBearingBlockEntity::new, MECHANICAL_BEARING.get()).build(null));
 
+    // Permanent magnet; attracts dropped iron items and can be physicalized like the other blocks.
+    public static final DeferredBlock<MagnetBlock> MAGNET = BLOCKS.register(
+            "magnet",
+            () -> new MagnetBlock(BlockBehaviour.Properties.of().strength(3.0F)));
+    public static final DeferredItem<BlockItem> MAGNET_ITEM =
+            ITEMS.registerSimpleBlockItem("magnet", MAGNET);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MagnetBlockEntity>>
+            MAGNET_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("magnet",
+                    () -> BlockEntityType.Builder.of(MagnetBlockEntity::new, MAGNET.get()).build(null));
+
     // Creates a creative tab with the id "astrodock:astrodock_tab" for the example item, that is placed after the combat tab
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_MODE_TABS.register("astrodock_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.astrodock")) //The language key for the title of your CreativeModeTab
@@ -70,6 +82,7 @@ public class AstroDock {
             .displayItems((parameters, output) -> {
                 output.accept(PHYSICS_ASSEMBLER_ITEM.get());
                 output.accept(MECHANICAL_BEARING_ITEM.get());
+                output.accept(MAGNET_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
