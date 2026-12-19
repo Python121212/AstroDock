@@ -67,6 +67,15 @@ public final class GuideBlock {
         return this;
     }
 
+    /** Permanently shifts the block by the given offset, without animating it. */
+    public GuideBlock offsetAt(final Vec3 constant) {
+        this.moveStart = 0.0D;
+        this.moveEnd = 0.0D;
+        this.moveFrom = constant;
+        this.moveTo = constant;
+        return this;
+    }
+
     /** Adds a soft up and down floating motion, used for physicalized blocks. */
     public GuideBlock bob(final double start, final double height, final double period) {
         this.bobStart = start;
@@ -90,6 +99,9 @@ public final class GuideBlock {
 
     /** Grows new blocks in over a few ticks so appearances do not pop. */
     public float appearScale(final double time) {
+        if (this.appearAt < 0.0D) {
+            return 1.0F;
+        }
         if (time < this.appearAt) {
             return 0.0F;
         }
