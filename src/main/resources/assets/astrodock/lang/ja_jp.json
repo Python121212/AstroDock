@@ -2,5 +2,7 @@
   "block.astrodock.physics_assembler": "物理アセンブラー",
   "block.astrodock.mechanical_bearing": "メカニカルベアリング",
   "block.astrodock.magnet": "磁石",
-  "itemGroup.astrodock": "AstroDock"
+  "itemGroup.astrodock": "AstroDock",
+  "block.astrodock.coil": "コイル",
+  "message.astrodock.coil_status": "コイル: %1$s 巻 / 磁場 %2$s / 蓄電 %3$s/%4$s"
 }

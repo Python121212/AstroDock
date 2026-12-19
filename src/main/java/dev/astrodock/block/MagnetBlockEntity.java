@@ -1,6 +1,7 @@
 package dev.astrodock.block;
 
 import dev.astrodock.AstroDock;
+import dev.astrodock.util.ConnectedBlocks;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.block.BlockEntitySubLevelActor;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -25,18 +26,27 @@ import org.joml.Vector3d;
 /**
  * Pulls dropped iron items towards the poles of its {@link MagnetBlock}.
  * <p>
- * The magnet works both as a normal world block and while it is part of a Sable sub-level, so a
- * physicalized magnet keeps attracting items while it moves.
+ * Magnet blocks that share a face form one magnet: every extra block widens the reach and
+ * strengthens the pull. The magnet also works while it is part of a Sable sub-level, so a
+ * physicalized magnet keeps attracting items while it moves or spins.
  */
 public final class MagnetBlockEntity extends BlockEntity implements BlockEntitySubLevelActor {
     /** Items in this tag are attracted even when their registry name does not contain "iron". */
     private static final TagKey<Item> ATTRACTABLE = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "magnet_attractable"));
-    private static final double RANGE = 6.0;
-    private static final double PULL_ACCELERATION = 0.085;
-    /** Items closer than this are only slowed down, so they settle against the magnet. */
-    private static final double SETTLE_DISTANCE = 0.75;
-    private static final int SCAN_INTERVAL = 2;
+    private static final double BASE_RANGE = 6.0;
+    private static final double RANGE_PER_EXTRA_BLOCK = 2.0;
+    /** Spring constant of the pull, per tick. */
+    private static final double SPRING = 0.09;
+    /** Velocities above this are damped so items glide in instead of overshooting. */
+    private static final double DAMPING = 0.16;
+    private static final double SETTLE_DISTANCE = 0.85;
+    private static final double MAX_SPEED = 1.8;
+    private static final int MAX_STRENGTH = 16;
+    private static final int STRENGTH_INTERVAL = 10;
+
+    private int strength = 1;
+    private long strengthCheckedAt = Long.MIN_VALUE;
 
     public MagnetBlockEntity(BlockPos pos, BlockState state) {
         super(AstroDock.MAGNET_BLOCK_ENTITY.get(), pos, state);
@@ -54,10 +64,14 @@ public final class MagnetBlockEntity extends BlockEntity implements BlockEntityS
         tickServer(subLevel.getLevel());
     }
 
+    /** Amount of magnet blocks in this connected group, including this one. */
+    public int getStrength() {
+        return strength;
+    }
+
     private void tickServer(ServerLevel level) {
-        if (level.getGameTime() % SCAN_INTERVAL != 0L) {
-            return;
-        }
+        int magnetStrength = refreshStrength(level);
+        double range = BASE_RANGE + RANGE_PER_EXTRA_BLOCK * (magnetStrength - 1);
 
         Direction facing = getBlockState().getValue(MagnetBlock.FACING);
         SubLevel containing = Sable.HELPER.getContaining(level, worldPosition);
@@ -65,48 +79,81 @@ public final class MagnetBlockEntity extends BlockEntity implements BlockEntityS
 
         Vector3d center = new Vector3d(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
                 worldPosition.getZ() + 0.5);
-        Vector3d north = new Vector3d(center).add(facing.getStepX() * 0.5, facing.getStepY() * 0.5,
-                facing.getStepZ() * 0.5);
-        Vector3d south = new Vector3d(center).sub(facing.getStepX() * 0.5, facing.getStepY() * 0.5,
-                facing.getStepZ() * 0.5);
+        Vector3d axis = new Vector3d(facing.getStepX(), facing.getStepY(), facing.getStepZ());
         if (body != null) {
             // The block position is a plot coordinate, so lift everything into world space.
             body.logicalPose().transformPosition(center);
-            body.logicalPose().transformPosition(north);
-            body.logicalPose().transformPosition(south);
+            body.logicalPose().orientation().transform(axis);
+            axis.normalize();
         }
 
-        AABB area = new AABB(center.x - RANGE, center.y - RANGE, center.z - RANGE,
-                center.x + RANGE, center.y + RANGE, center.z + RANGE);
+        AABB area = new AABB(center.x - range, center.y - range, center.z - range,
+                center.x + range, center.y + range, center.z + range);
         for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area)) {
             if (!isAttractable(item.getItem())) {
                 continue;
             }
-            pull(item, north, south);
+            pull(item, center, axis, range, magnetStrength);
         }
     }
 
-    private static void pull(ItemEntity item, Vector3d north, Vector3d south) {
-        Vec3 position = item.position();
-        boolean towardsNorth = position.distanceToSqr(north.x, north.y, north.z)
-                <= position.distanceToSqr(south.x, south.y, south.z);
-        Vector3d target = towardsNorth ? north : south;
+    private int refreshStrength(ServerLevel level) {
+        long now = level.getGameTime();
+        if (strengthCheckedAt == Long.MIN_VALUE || now < strengthCheckedAt
+                || now - strengthCheckedAt >= STRENGTH_INTERVAL) {
+            strengthCheckedAt = now;
+            strength = Math.max(1, ConnectedBlocks.count(level, worldPosition,
+                    state -> state.getBlock() instanceof MagnetBlock, MAX_STRENGTH));
+        }
+        return strength;
+    }
 
-        Vec3 delta = new Vec3(target.x - position.x, target.y - position.y, target.z - position.z);
-        double distance = delta.length();
+    /**
+     * Pulls one item towards the closest pole with a spring-damper.
+     * <p>
+     * The target point slides smoothly between the two pole faces instead of jumping from one pole
+     * to the other, and the item keeps its own velocity (only damped), which is what stopped the
+     * stutter while a magnet moved or rotated.
+     */
+    private static void pull(ItemEntity item, Vector3d center, Vector3d axis, double range, int strength) {
+        Vec3 position = item.position();
+        double offsetX = position.x - center.x;
+        double offsetY = position.y - center.y;
+        double offsetZ = position.z - center.z;
+        double along = offsetX * axis.x + offsetY * axis.y + offsetZ * axis.z;
+
+        // tanh blends the target from the centre towards a pole face without a discontinuity.
+        double poleBlend = Math.tanh(along * 3.0) * 0.5;
+        double targetX = center.x + axis.x * poleBlend;
+        double targetY = center.y + axis.y * poleBlend;
+        double targetZ = center.z + axis.z * poleBlend;
+
+        double distance = Math.sqrt(square(targetX - position.x) + square(targetY - position.y)
+                + square(targetZ - position.z));
         if (distance < 1.0E-4) {
             return;
         }
         if (distance < SETTLE_DISTANCE) {
-            // Stop the item from buzzing inside the pole face.
-            item.setDeltaMovement(item.getDeltaMovement().scale(0.4));
+            // Stop the item from buzzing where it touches the magnet.
+            item.setDeltaMovement(item.getDeltaMovement().scale(0.85));
             return;
         }
 
-        double strength = PULL_ACCELERATION * (1.0 - Math.min(1.0, distance / RANGE)) + 0.02;
-        Vec3 acceleration = delta.scale(1.0 / distance).scale(strength);
-        item.setDeltaMovement(item.getDeltaMovement().scale(0.82).add(acceleration));
+        double gain = SPRING * (1.0 + 0.35 * (strength - 1))
+                * (0.4 + 0.6 * (1.0 - Math.min(1.0, distance / range)));
+        Vec3 direction = new Vec3(targetX - position.x, targetY - position.y, targetZ - position.z)
+                .scale(gain / distance);
+        Vec3 velocity = item.getDeltaMovement().add(direction).scale(1.0 - DAMPING * 0.5);
+        double speed = velocity.length();
+        if (speed > MAX_SPEED) {
+            velocity = velocity.scale(MAX_SPEED / speed);
+        }
+        item.setDeltaMovement(velocity);
         item.hurtMarked = true;
+    }
+
+    private static double square(double value) {
+        return value * value;
     }
 
     private static boolean isAttractable(ItemStack stack) {
