@@ -32,5 +32,14 @@
   "guide.astrodock.coil.2": "Spinning the magnet in the middle changes the flux and generates charge.",
   "guide.astrodock.coil.3": "A comparator reads the charge from 0 to 15; connected coils add turns.",
   "tooltip.astrodock.guide_hint": "W: open the guide (or /astrodock guide)",
-  "message.astrodock.guide_none": "No AstroDock block to explain: look at one of its blocks or hold one of its items."
+  "message.astrodock.guide_none": "No AstroDock block to explain: look at one of its blocks or hold one of its items.",
+  "block.astrodock.handle": "Hand Crank",
+  "tooltip.astrodock.handle": "Right-click to turn it by hand.\nEach turn feeds one unit of electricity\ninto the coils that touch the handle.\nNeeds a coil next to it.",
+  "message.astrodock.handle_status": "Crank: %1$s units sent / coils now %2$s of %3$s units",
+  "message.astrodock.handle_full": "Crank: the coils next to it are already full.",
+  "message.astrodock.handle_empty": "Crank: no coil is touching the handle.",
+  "guide.astrodock.scene.handle": "Hand Crank",
+  "guide.astrodock.handle.1": "Put a coil next to the handle, then right-click to turn it.",
+  "guide.astrodock.handle.2": "Each hand turn sends one unit of electricity into the coil.",
+  "guide.astrodock.handle.3": "Read the charge with a comparator or by right-clicking the coil."
 }

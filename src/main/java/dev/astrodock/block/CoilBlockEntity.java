@@ -101,6 +101,20 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
         return energy / CHARGE_PER_UNIT;
     }
 
+    /** Adds up to {@code amount} charge and returns how much was accepted. */
+    public float addEnergy(final float amount) {
+        if (amount <= 0.0F) {
+            return 0.0F;
+        }
+        final float accepted = Math.min(amount, capacity() - energy);
+        if (accepted <= 0.0F) {
+            return 0.0F;
+        }
+        energy += accepted;
+        setChanged();
+        return accepted;
+    }
+
     /** Capacity in units, which equals the number of connected coils. */
     public int getCapacityUnits() {
         return turns;
