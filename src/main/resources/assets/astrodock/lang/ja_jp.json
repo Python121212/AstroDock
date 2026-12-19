@@ -31,16 +31,6 @@
   "guide.astrodock.coil.1": "コイルをリング状に並べ、中心に磁石を置きます（周りは空けておきます）。",
   "guide.astrodock.coil.2": "中心で磁石を回すと、磁束が変化して発電します。",
   "guide.astrodock.coil.3": "蓄電量はコンパレーターで0〜15。連結すると巻き数が増えます。",
-  "tooltip.astrodock.guide_hint": "W: ガイドを開く（ワールドではしゃがみ＋右クリック）",
-  "message.astrodock.guide_none": "ガイドできるブロックがありません。AstroDockのブロックを見るか、アイテムを持ってください。",
-  "block.astrodock.electric_motor": "電気モーター",
-  "tooltip.astrodock.electric_motor": "隣接するコイルの蓄電を使って、\n向いている面のブロックを回します。\n1回転で電気1単位を消費します。\n右クリックで起動／停止します。",
-  "message.astrodock.motor_status": "モーター: %1$s / 周囲の蓄電 %2$s 単位",
-  "message.astrodock.motor_idle": "停止",
-  "message.astrodock.motor_running": "稼働中",
-  "message.astrodock.motor_unpowered": "電気不足",
-  "guide.astrodock.scene.electric_motor": "電気モーター",
-  "guide.astrodock.electric_motor.1": "回したいブロックに面を合わせてモーターを置きます。",
-  "guide.astrodock.electric_motor.2": "隣にコイルを置くと、その蓄電を使って回ります。",
-  "guide.astrodock.electric_motor.3": "1回転で電気1単位を消費するので、コイルが多いほど長く動きます。"
+  "tooltip.astrodock.guide_hint": "W: ガイドを開く（/astrodock guide でも可）",
+  "message.astrodock.guide_none": "ガイドできるブロックがありません。AstroDockのブロックを見るか、アイテムを持ってください。"
 }

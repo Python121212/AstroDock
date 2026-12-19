@@ -23,8 +23,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import dev.astrodock.block.CoilBlock;
 import dev.astrodock.block.CoilBlockEntity;
-import dev.astrodock.block.ElectricMotorBlock;
-import dev.astrodock.block.ElectricMotorBlockEntity;
 import dev.astrodock.block.MagnetBlock;
 import dev.astrodock.block.MagnetBlockEntity;
 import dev.astrodock.block.MechanicalBearingBlock;
@@ -93,17 +91,6 @@ public class AstroDock {
             COIL_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("coil",
                     () -> BlockEntityType.Builder.of(CoilBlockEntity::new, COIL.get()).build(null));
 
-    // Electric motor; spends the charge stored in neighbouring coils on rotating a block.
-    public static final DeferredBlock<ElectricMotorBlock> ELECTRIC_MOTOR = BLOCKS.register(
-            "electric_motor",
-            () -> new ElectricMotorBlock(BlockBehaviour.Properties.of().strength(3.0F)));
-    public static final DeferredItem<BlockItem> ELECTRIC_MOTOR_ITEM =
-            ITEMS.registerItem("electric_motor", properties -> new TooltipBlockItem(ELECTRIC_MOTOR.get(),
-                    properties, "tooltip.astrodock.electric_motor"));
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ElectricMotorBlockEntity>>
-            ELECTRIC_MOTOR_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("electric_motor",
-                    () -> BlockEntityType.Builder.of(ElectricMotorBlockEntity::new, ELECTRIC_MOTOR.get()).build(null));
-
     // Creates a creative tab with the id "astrodock:astrodock_tab" for the example item, that is placed after the combat tab
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_MODE_TABS.register("astrodock_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.astrodock")) //The language key for the title of your CreativeModeTab
@@ -114,7 +101,6 @@ public class AstroDock {
                 output.accept(MECHANICAL_BEARING_ITEM.get());
                 output.accept(MAGNET_ITEM.get());
                 output.accept(COIL_ITEM.get());
-                output.accept(ELECTRIC_MOTOR_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.

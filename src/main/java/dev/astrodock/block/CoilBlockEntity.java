@@ -106,17 +106,6 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
         return turns;
     }
 
-    /** Removes up to {@code amount} charge; returns how much was actually taken. */
-    public float extractEnergy(final float amount) {
-        if (amount <= 0.0F || energy <= 0.0F) {
-            return 0.0F;
-        }
-        final float taken = Math.min(energy, amount);
-        energy -= taken;
-        savedEnergy = energy;
-        setChanged();
-        return taken;
-    }
 
     private void tickServer(ServerLevel level) {
         long now = level.getGameTime();
