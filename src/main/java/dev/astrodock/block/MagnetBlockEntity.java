@@ -7,9 +7,6 @@ import dev.ryanhcode.sable.api.block.BlockEntitySubLevelActor;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -20,7 +17,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -48,11 +44,8 @@ public final class MagnetBlockEntity extends BlockEntity implements BlockEntityS
     private static final double MAX_SPEED = 1.8;
     private static final int MAX_STRENGTH = 16;
     private static final int STRENGTH_INTERVAL = 10;
-    private static final String STRENGTH_KEY = "MagnetStrength";
 
     private int strength = 1;
-    /** Last strength the goggles were told about. */
-    private int syncedStrength = -1;
     private long strengthCheckedAt = Long.MIN_VALUE;
 
     public MagnetBlockEntity(BlockPos pos, BlockState state) {
@@ -142,10 +135,6 @@ public final class MagnetBlockEntity extends BlockEntity implements BlockEntityS
             strengthCheckedAt = now;
             strength = Math.max(1, ConnectedBlocks.count(level, worldPosition,
                     state -> state.getBlock() instanceof MagnetBlock, MAX_STRENGTH));
-            if (strength != syncedStrength) {
-                syncedStrength = strength;
-                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-            }
         }
         return strength;
     }
@@ -192,32 +181,6 @@ public final class MagnetBlockEntity extends BlockEntity implements BlockEntityS
         }
         item.setDeltaMovement(velocity);
         item.hurtMarked = true;
-    }
-
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = new CompoundTag();
-        tag.putInt(STRENGTH_KEY, strength);
-        return tag;
-    }
-
-    @Override
-    public ClientboundBlockEntityDataPacket getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
-    }
-
-    @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.putInt(STRENGTH_KEY, strength);
-    }
-
-    @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains(STRENGTH_KEY)) {
-            strength = Math.max(1, tag.getInt(STRENGTH_KEY));
-        }
     }
 
     private static double square(double value) {
