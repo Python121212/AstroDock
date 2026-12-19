@@ -35,6 +35,11 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
     /** Induced energy per (flux change * turn). */
     private static final double INDUCTION_GAIN = 200.0;
     private static final float CAPACITY_PER_TURN = 1000.0F;
+    /**
+     * One unit of electricity. A single coil stores one unit, so a coil group's capacity in units
+     * is exactly the number of coils in it, while the induction maths stays unchanged.
+     */
+    public static final float CHARGE_PER_UNIT = CAPACITY_PER_TURN;
     private static final int REFRESH_INTERVAL = 10;
     private static final int SAVE_INTERVAL = 20;
 
@@ -89,6 +94,28 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
 
     public float capacity() {
         return turns * CAPACITY_PER_TURN;
+    }
+
+    /** Stored electricity in units, where one coil holds one unit when full. */
+    public float getEnergyUnits() {
+        return energy / CHARGE_PER_UNIT;
+    }
+
+    /** Capacity in units, which equals the number of connected coils. */
+    public int getCapacityUnits() {
+        return turns;
+    }
+
+    /** Removes up to {@code amount} charge; returns how much was actually taken. */
+    public float extractEnergy(final float amount) {
+        if (amount <= 0.0F || energy <= 0.0F) {
+            return 0.0F;
+        }
+        final float taken = Math.min(energy, amount);
+        energy -= taken;
+        savedEnergy = energy;
+        setChanged();
+        return taken;
     }
 
     private void tickServer(ServerLevel level) {

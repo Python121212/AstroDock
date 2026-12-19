@@ -4,7 +4,7 @@
   "block.astrodock.magnet": "Magnet",
   "itemGroup.astrodock": "AstroDock",
   "block.astrodock.coil": "Coil",
-  "message.astrodock.coil_status": "Coil: %1$s turns, field %2$s, flux %3$s, charge %4$s/%5$s",
+  "message.astrodock.coil_status": "Coil: %1$s turns / field %2$s / flux %3$s / charge %4$s of %5$s units",
   "tooltip.astrodock.physics_assembler": "Lower the lever to physicalize this block\nand the block it is attached to.\nPhysicalized blocks can be punched around.",
   "tooltip.astrodock.mechanical_bearing": "Empty-hand right click spins the block in front of it\nat 4 rotations per minute.\nRight click again to put it back.\nWorks while physicalized, too.",
   "tooltip.astrodock.magnet": "Red face is the north pole, blue is the south pole.\nDropped iron items are pulled towards the nearest pole.\nConnected magnets are stronger.",
@@ -32,5 +32,15 @@
   "guide.astrodock.coil.2": "Spinning the magnet in the middle changes the flux and generates charge.",
   "guide.astrodock.coil.3": "A comparator reads the charge from 0 to 15; connected coils add turns.",
   "tooltip.astrodock.guide_hint": "W: open the guide (in the world: sneak + right-click)",
-  "message.astrodock.guide_none": "No AstroDock block to explain: look at one of its blocks or hold one of its items."
+  "message.astrodock.guide_none": "No AstroDock block to explain: look at one of its blocks or hold one of its items.",
+  "block.astrodock.electric_motor": "Electric Motor",
+  "tooltip.astrodock.electric_motor": "Spends the charge stored in touching coils\nto rotate the block on its face.\nOne rotation costs one unit of electricity.\nRight-click to start and stop it.",
+  "message.astrodock.motor_status": "Motor: %1$s / %2$s units nearby",
+  "message.astrodock.motor_idle": "stopped",
+  "message.astrodock.motor_running": "running",
+  "message.astrodock.motor_unpowered": "no electricity",
+  "guide.astrodock.scene.electric_motor": "Electric Motor",
+  "guide.astrodock.electric_motor.1": "Place the motor so its face touches the block you want to turn.",
+  "guide.astrodock.electric_motor.2": "Put coils next to it: the motor spends their charge to spin.",
+  "guide.astrodock.electric_motor.3": "One rotation costs one unit, so a bigger coil group runs longer."
 }

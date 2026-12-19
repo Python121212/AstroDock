@@ -75,7 +75,8 @@ public final class CoilBlock extends BaseEntityBlock {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof CoilBlockEntity coil) {
             player.displayClientMessage(Component.translatable("message.astrodock.coil_status",
                     coil.getTurns(), coil.getField(), String.format(java.util.Locale.ROOT, "%.2f", coil.getFlux()),
-                    Math.round(coil.getEnergy()), Math.round(coil.capacity())), true);
+                    String.format(java.util.Locale.ROOT, "%.1f", coil.getEnergyUnits()),
+                    coil.getCapacityUnits()), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
