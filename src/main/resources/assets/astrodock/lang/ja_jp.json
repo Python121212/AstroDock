@@ -28,9 +28,9 @@
   "guide.astrodock.magnet.1": "赤い面がN極、青い面がS極です。",
   "guide.astrodock.magnet.2": "落ちている鉄系アイテムを近い極へ引き寄せます。",
   "guide.astrodock.magnet.3": "面でつなげると磁場が広く、強くなります。",
-  "guide.astrodock.coil.1": "コイルのリングの中で磁石を回すと、磁束が変化して発電します。",
-  "guide.astrodock.coil.2": "蓄電量はコンパレーターで0〜15として読めます。",
-  "guide.astrodock.coil.3": "連結すると巻き数が増え、1回転あたりの発電量が上がります。",
+  "guide.astrodock.coil.1": "コイルをリング状に並べ、中心に磁石を置きます（周りは空けておきます）。",
+  "guide.astrodock.coil.2": "中心で磁石を回すと、磁束が変化して発電します。",
+  "guide.astrodock.coil.3": "蓄電量はコンパレーターで0〜15。連結すると巻き数が増えます。",
   "tooltip.astrodock.guide_hint": "W: ガイドを開く（ワールドではしゃがみ＋右クリック）",
   "message.astrodock.guide_none": "ガイドできるブロックがありません。AstroDockのブロックを見るか、アイテムを持ってください。"
 }
