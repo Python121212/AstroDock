@@ -32,5 +32,14 @@
   "guide.astrodock.coil.2": "中心で磁石を回すと、磁束が変化して発電します。",
   "guide.astrodock.coil.3": "蓄電量はコンパレーターで0〜15。連結すると巻き数が増えます。",
   "tooltip.astrodock.guide_hint": "W: ガイドを開く（/astrodock guide でも可）",
-  "message.astrodock.guide_none": "ガイドできるブロックがありません。AstroDockのブロックを見るか、アイテムを持ってください。"
+  "message.astrodock.guide_none": "ガイドできるブロックがありません。AstroDockのブロックを見るか、アイテムを持ってください。",
+  "block.astrodock.handle": "ハンドル",
+  "tooltip.astrodock.handle": "右クリックで手で回します。\n1回転ごとに、隣接するコイルへ\n電気1単位を送ります。\n隣にコイルが必要です。",
+  "message.astrodock.handle_status": "ハンドル: %1$s 単位を送電 / コイル %2$s/%3$s 単位",
+  "message.astrodock.handle_full": "ハンドル: 隣のコイルは満タンです。",
+  "message.astrodock.handle_empty": "ハンドル: 隣にコイルがありません。",
+  "guide.astrodock.scene.handle": "ハンドル",
+  "guide.astrodock.handle.1": "ハンドルの隣にコイルを置き、右クリックで手回しします。",
+  "guide.astrodock.handle.2": "1回転ごとに電気1単位がコイルへ入ります。",
+  "guide.astrodock.handle.3": "蓄電量はコンパレーターか、コイルの右クリックで確認できます。"
 }

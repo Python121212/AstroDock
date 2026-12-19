@@ -23,6 +23,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import dev.astrodock.block.CoilBlock;
 import dev.astrodock.block.CoilBlockEntity;
+import dev.astrodock.block.HandleBlock;
 import dev.astrodock.block.MagnetBlock;
 import dev.astrodock.block.MagnetBlockEntity;
 import dev.astrodock.block.MechanicalBearingBlock;
@@ -91,6 +92,14 @@ public class AstroDock {
             COIL_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("coil",
                     () -> BlockEntityType.Builder.of(CoilBlockEntity::new, COIL.get()).build(null));
 
+    // Hand crank; every turn pushes one unit of electricity into the coils that touch it.
+    public static final DeferredBlock<HandleBlock> HANDLE = BLOCKS.register(
+            "handle",
+            () -> new HandleBlock(BlockBehaviour.Properties.of().strength(2.0F)));
+    public static final DeferredItem<BlockItem> HANDLE_ITEM =
+            ITEMS.registerItem("handle", properties -> new TooltipBlockItem(HANDLE.get(),
+                    properties, "tooltip.astrodock.handle"));
+
     // Creates a creative tab with the id "astrodock:astrodock_tab" for the example item, that is placed after the combat tab
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_MODE_TABS.register("astrodock_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.astrodock")) //The language key for the title of your CreativeModeTab
@@ -101,6 +110,7 @@ public class AstroDock {
                 output.accept(MECHANICAL_BEARING_ITEM.get());
                 output.accept(MAGNET_ITEM.get());
                 output.accept(COIL_ITEM.get());
+                output.accept(HANDLE_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.

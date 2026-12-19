@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,step=0": {
+      "model": "astrodock:block/handle"
+    },
+    "facing=north,step=1": {
+      "model": "astrodock:block/handle_turned"
+    },
+    "facing=south,step=0": {
+      "model": "astrodock:block/handle",
+      "y": 180
+    },
+    "facing=south,step=1": {
+      "model": "astrodock:block/handle_turned",
+      "y": 180
+    },
+    "facing=east,step=0": {
+      "model": "astrodock:block/handle",
+      "y": 90
+    },
+    "facing=east,step=1": {
+      "model": "astrodock:block/handle_turned",
+      "y": 90
+    },
+    "facing=west,step=0": {
+      "model": "astrodock:block/handle",
+      "y": 270
+    },
+    "facing=west,step=1": {
+      "model": "astrodock:block/handle_turned",
+      "y": 270
+    }
+  }
+}

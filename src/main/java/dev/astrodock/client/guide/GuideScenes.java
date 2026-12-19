@@ -2,6 +2,7 @@ package dev.astrodock.client.guide;
 
 import dev.astrodock.AstroDock;
 import dev.astrodock.block.CoilBlock;
+import dev.astrodock.block.HandleBlock;
 import dev.astrodock.block.MagnetBlock;
 import dev.astrodock.block.MechanicalBearingBlock;
 import dev.astrodock.block.PhysicsAssemblerBlock;
@@ -67,12 +68,14 @@ public final class GuideScenes {
         built.add(mechanicalBearing());
         built.add(magnet());
         built.add(coil());
+        built.add(handle());
 
         final Map<Item, GuideScene> map = new HashMap<>();
         map.put(AstroDock.PHYSICS_ASSEMBLER_ITEM.get(), built.get(0));
         map.put(AstroDock.MECHANICAL_BEARING_ITEM.get(), built.get(1));
         map.put(AstroDock.MAGNET_ITEM.get(), built.get(2));
         map.put(AstroDock.COIL_ITEM.get(), built.get(3));
+        map.put(AstroDock.HANDLE_ITEM.get(), built.get(4));
 
         final Map<Block, GuideScene> blockMap = new HashMap<>();
         for (final Map.Entry<Item, GuideScene> entry : map.entrySet()) {
@@ -199,6 +202,33 @@ public final class GuideScenes {
         scene.caption(14.0D, 100.0D);
         scene.caption(100.0D, 170.0D);
         scene.caption(170.0D, 245.0D);
+        return scene;
+    }
+
+    private static GuideScene handle() {
+        final GuideScene scene = new GuideScene("handle",
+                new ItemStack(AstroDock.HANDLE_ITEM.get()), CENTER, 230.0D);
+        plate(scene);
+
+        scene.block(new BlockPos(2, 0, 2), AstroDock.COIL.get().defaultBlockState()
+                .setValue(CoilBlock.FACING, Direction.UP));
+
+        final BlockState idle = AstroDock.HANDLE.get().defaultBlockState()
+                .setValue(HandleBlock.FACING, Direction.WEST)
+                .setValue(HandleBlock.STEP, 0);
+        final BlockState turned = idle.setValue(HandleBlock.STEP, 1);
+        final GuideBlock crank = scene.block(new BlockPos(3, 0, 2), idle);
+
+        // Each click is one quarter turn, so the scene swaps the arm position every few ticks.
+        for (int i = 0; i < 8; i++) {
+            final double at = 45.0D + i * 14.0D;
+            crank.stateAt(at, i % 2 == 0 ? turned : idle);
+        }
+
+        scene.gauge(45.0D, 165.0D, 0.04D, 0.62D);
+        scene.caption(14.0D, 85.0D);
+        scene.caption(85.0D, 155.0D);
+        scene.caption(155.0D, 225.0D);
         return scene;
     }
 
