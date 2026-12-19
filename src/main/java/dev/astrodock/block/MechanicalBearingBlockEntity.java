@@ -20,6 +20,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -27,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -48,6 +50,8 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
     private UUID subLevelId;
     private RotaryConstraintHandle rotaryJoint;
     private UUID jointParentId;
+    /** Guards against releasing the same attached block twice (break event and block removal). */
+    private boolean releasing;
 
     public MechanicalBearingBlockEntity(BlockPos pos, BlockState state) {
         super(AstroDock.MECHANICAL_BEARING_BLOCK_ENTITY.get(), pos, state);
@@ -206,6 +210,23 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
     }
 
     private boolean disassembleAttachedBlock(ServerLevel level, ServerSubLevel subLevel, Direction facing) {
+        if (releasing) {
+            return false;
+        }
+        releasing = true;
+        try {
+            ServerSubLevel parent = findBearingSubLevel(level);
+            if (parent != null) {
+                return releaseIntoSubLevel(level, subLevel, facing);
+            }
+            return releaseIntoWorld(level, subLevel, facing);
+        } finally {
+            releasing = false;
+        }
+    }
+
+    /** Releases the attached block back into the world. This path works for world bearings. */
+    private boolean releaseIntoWorld(ServerLevel level, ServerSubLevel subLevel, Direction facing) {
         BlockPos destination = worldPosition.relative(facing);
         if (!level.getBlockState(destination).canBeReplaced()) {
             return false;
@@ -217,7 +238,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
         }
 
         SubLevelPhysicsSystem physicsSystem = SubLevelPhysicsSystem.get(level);
-        if (physicsSystem != null && findBearingSubLevel(level) == null) {
+        if (physicsSystem != null) {
             physicsSystem.getPipeline().resetVelocity(subLevel);
         }
         removeRotaryJoint();
@@ -232,7 +253,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
 
         try {
             SubLevelAssemblyHelper.moveOtherStuff(level, transform, blocks, bounds);
-            SubLevelAssemblyHelper.moveTrackingPoints(level, bounds, findBearingSubLevel(level), transform);
+            SubLevelAssemblyHelper.moveTrackingPoints(level, bounds, null, transform);
             SubLevelAssemblyHelper.moveBlocks(level, transform, blocks);
             container.removeSubLevel(subLevel, SubLevelRemovalReason.REMOVED);
             clearAssemblyState();
@@ -241,6 +262,93 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
             AstroDock.LOGGER.error("Mechanical Bearing at {} could not disassemble its block", worldPosition,
                     exception);
             return false;
+        }
+    }
+
+    /**
+     * Releases the attached block back into the sub-level the bearing sits on.
+     * <p>
+     * The world assembly helper writes through the level's chunks, which does not reach the plot of
+     * the body the surviving block belongs to. It cleared the rotating block but left nothing
+     * behind, so breaking a physicalized bearing made the rotating block vanish. Writing the block
+     * back with the level's own setBlock targets the parent plot directly and is verified before the
+     * released sub-level is deleted.
+     */
+    private boolean releaseIntoSubLevel(ServerLevel level, ServerSubLevel subLevel, Direction facing) {
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null) {
+            return false;
+        }
+
+        BlockPos plotBlock = subLevel.getPlot().getCenterBlock();
+        BlockState releasedState = level.getBlockState(plotBlock);
+        if (releasedState.isAir()) {
+            clearAssemblyState();
+            return false;
+        }
+        CompoundTag releasedTag = saveBlockEntityTag(level, plotBlock);
+
+        BlockPos destination = findReleaseDestination(level, facing);
+        if (destination == null) {
+            AstroDock.LOGGER.warn("Mechanical Bearing at {} has no free space for its attached block", worldPosition);
+            return false;
+        }
+
+        removeRotaryJoint();
+
+        try {
+            if (!level.setBlock(destination, releasedState, Block.UPDATE_ALL)) {
+                AstroDock.LOGGER.warn("Mechanical Bearing at {} could not release its block to {}", worldPosition,
+                        destination);
+                return false;
+            }
+            loadBlockEntityTag(level, destination, releasedTag);
+            container.removeSubLevel(subLevel, SubLevelRemovalReason.REMOVED);
+            clearAssemblyState();
+            return true;
+        } catch (RuntimeException exception) {
+            AstroDock.LOGGER.error("Mechanical Bearing at {} could not release its block into the sub-level",
+                    worldPosition, exception);
+            return false;
+        }
+    }
+
+    /** Picks the first free position near the bearing, preferring the facing side. */
+    private @Nullable BlockPos findReleaseDestination(ServerLevel level, Direction facing) {
+        List<BlockPos> candidates = new ArrayList<>();
+        candidates.add(worldPosition.relative(facing));
+        candidates.add(worldPosition);
+        for (Direction direction : Direction.values()) {
+            candidates.add(worldPosition.relative(direction));
+            candidates.add(worldPosition.relative(facing).relative(direction));
+        }
+        for (BlockPos candidate : candidates) {
+            if (!level.hasChunkAt(candidate)) {
+                continue;
+            }
+            if (level.getBlockState(candidate).canBeReplaced()) {
+                return candidate.immutable();
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable CompoundTag saveBlockEntityTag(ServerLevel level, BlockPos pos) {
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        return blockEntity == null ? null : blockEntity.saveWithFullMetadata(level.registryAccess());
+    }
+
+    private static void loadBlockEntityTag(ServerLevel level, BlockPos pos, @Nullable CompoundTag tag) {
+        if (tag == null) {
+            return;
+        }
+        CompoundTag positioned = tag.copy();
+        positioned.putInt("x", pos.getX());
+        positioned.putInt("y", pos.getY());
+        positioned.putInt("z", pos.getZ());
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (blockEntity != null) {
+            blockEntity.loadWithComponents(positioned, level.registryAccess());
         }
     }
 

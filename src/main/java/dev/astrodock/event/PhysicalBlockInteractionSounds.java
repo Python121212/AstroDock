@@ -1,5 +1,7 @@
 package dev.astrodock.event;
 
+import dev.astrodock.block.MechanicalBearingBlock;
+import dev.astrodock.block.MechanicalBearingBlockEntity;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
@@ -46,6 +48,13 @@ public final class PhysicalBlockInteractionSounds {
         SubLevel subLevel = Sable.HELPER.getContaining(level, pos);
         if (subLevel == null) {
             return;
+        }
+
+        // A bearing on a sub-level may never see Block#onRemove, which is what normally releases its
+        // rotating block. Break the attachment here as well; the bearing guards against doing it twice.
+        if (event.getState().getBlock() instanceof MechanicalBearingBlock
+                && level.getBlockEntity(pos) instanceof MechanicalBearingBlockEntity bearing) {
+            bearing.onBearingRemoved(event.getState().getValue(MechanicalBearingBlock.FACING));
         }
 
         SoundType sound = event.getState().getSoundType();
