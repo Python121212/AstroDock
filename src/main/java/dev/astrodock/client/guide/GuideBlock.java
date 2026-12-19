@@ -90,11 +90,15 @@ public final class GuideBlock {
 
     /** Grows new blocks in over a few ticks so appearances do not pop. */
     public float appearScale(final double time) {
-        final double age = time - this.appearAt;
-        if (age < 0.0D) {
+        if (time < this.appearAt) {
             return 0.0F;
         }
-        return (float) Math.min(1.0D, age / 6.0D);
+        return (float) GuideMath.progress(this.appearAt, this.appearAt + 8.0D, time);
+    }
+
+    /** Blocks rise into place while they grow in, instead of scaling out of nothing. */
+    public double appearRise(final double time) {
+        return -(1.0D - this.appearScale(time)) * 0.5D;
     }
 
     public Vec3 offset(final double time) {

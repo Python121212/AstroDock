@@ -72,7 +72,7 @@ public final class GuideRenderer {
             final Vec3 offset = block.offset(time);
             final Vec3 world = new Vec3(
                     block.pos().getX() + 0.5D + offset.x,
-                    block.pos().getY() + 0.5D + offset.y,
+                    block.pos().getY() + 0.5D + offset.y + block.appearRise(time),
                     block.pos().getZ() + 0.5D + offset.z);
             final Vec3 point = camera.project(world);
 
@@ -97,7 +97,7 @@ public final class GuideRenderer {
         RenderSystem.disableDepthTest();
 
         // Loose items are drawn as sprites on top of the miniature.
-        final float itemUnit = scale / 26.0F;
+        final float itemUnit = scale / 11.0F;
         for (final GuideItem item : scene.items()) {
             if (!item.visible(time)) {
                 continue;
