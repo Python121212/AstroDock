@@ -8,6 +8,7 @@
     "#minecraft:leaves",
     "astrodock:physics_assembler",
     "astrodock:mechanical_bearing",
-    "astrodock:magnet"
+    "astrodock:magnet",
+    "astrodock:coil"
   ]
 }

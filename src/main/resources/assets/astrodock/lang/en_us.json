@@ -2,5 +2,7 @@
   "block.astrodock.physics_assembler": "Physics Assembler",
   "block.astrodock.mechanical_bearing": "Mechanical Bearing",
   "block.astrodock.magnet": "Magnet",
-  "itemGroup.astrodock": "AstroDock"
+  "itemGroup.astrodock": "AstroDock",
+  "block.astrodock.coil": "Coil",
+  "message.astrodock.coil_status": "Coil: %1$s turns, field %2$s, charge %3$s/%4$s"
 }

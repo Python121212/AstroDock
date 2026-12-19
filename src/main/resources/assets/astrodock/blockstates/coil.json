@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "astrodock:block/coil"
+    },
+    "facing=south": {
+      "model": "astrodock:block/coil",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "astrodock:block/coil",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "astrodock:block/coil",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "astrodock:block/coil",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "astrodock:block/coil",
+      "x": 90
+    }
+  }
+}
