@@ -90,6 +90,34 @@ public class GlueData extends SavedData {
         return true;
     }
 
+    /** Drops every glued box in the level. */
+    public void clear() {
+        if (!this.regions.isEmpty()) {
+            this.regions.clear();
+            setDirty();
+        }
+    }
+
+    /** Drops every box whose centre is within {@code radius} blocks of {@code centre}. */
+    public int removeWithin(final BlockPos centre, final int radius) {
+        int removed = 0;
+        final double limit = (double) radius * radius;
+        for (final GlueRegion region : List.copyOf(this.regions)) {
+            final BlockPos middle = new BlockPos(
+                    (region.min().getX() + region.max().getX()) / 2,
+                    (region.min().getY() + region.max().getY()) / 2,
+                    (region.min().getZ() + region.max().getZ()) / 2);
+            if (middle.distSqr(centre) <= limit) {
+                this.regions.remove(region);
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            setDirty();
+        }
+        return removed;
+    }
+
     /** Regions whose faces are within {@code radius} blocks, for the green outline near the player. */
     public List<GlueRegion> near(final BlockPos pos, final int radius) {
         final List<GlueRegion> result = new ArrayList<>();

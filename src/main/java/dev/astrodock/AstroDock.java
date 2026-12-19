@@ -38,6 +38,7 @@ import dev.astrodock.block.MagnetBlockEntity;
 import dev.astrodock.block.MechanicalBearingBlock;
 import dev.astrodock.block.MechanicalBearingBlockEntity;
 import dev.astrodock.block.PhysicsAssemblerBlock;
+import dev.astrodock.commands.GlueCommand;
 import dev.astrodock.event.GlueRemovalHandler;
 import dev.astrodock.event.PhysicalBlockInteractionSounds;
 import dev.astrodock.item.SuperAdhesiveItem;
@@ -176,6 +177,7 @@ public class AstroDock {
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.register(new PhysicalBlockInteractionSounds());
         NeoForge.EVENT_BUS.register(new GlueRemovalHandler());
+        NeoForge.EVENT_BUS.register(new GlueCommand());
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
