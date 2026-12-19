@@ -7,9 +7,11 @@ import dev.astrodock.block.MechanicalBearingBlock;
 import dev.astrodock.block.PhysicsAssemblerBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -29,6 +31,7 @@ public final class GuideScenes {
 
     private static List<GuideScene> scenes;
     private static Map<Item, GuideScene> byItem;
+    private static Map<Block, GuideScene> byBlock;
 
     private GuideScenes() {
     }
@@ -45,6 +48,13 @@ public final class GuideScenes {
         }
         build();
         return byItem.get(stack.getItem());
+    }
+
+    /** The scene for a placed block, used when looking at a block in the world. */
+    @Nullable
+    public static GuideScene forBlock(final Block block) {
+        build();
+        return byBlock.get(block);
     }
 
     private static void build() {
@@ -64,8 +74,16 @@ public final class GuideScenes {
         map.put(AstroDock.MAGNET_ITEM.get(), built.get(2));
         map.put(AstroDock.COIL_ITEM.get(), built.get(3));
 
+        final Map<Block, GuideScene> blockMap = new HashMap<>();
+        for (final Map.Entry<Item, GuideScene> entry : map.entrySet()) {
+            if (entry.getKey() instanceof BlockItem blockItem) {
+                blockMap.put(blockItem.getBlock(), entry.getValue());
+            }
+        }
+
         scenes = Collections.unmodifiableList(built);
         byItem = map;
+        byBlock = blockMap;
     }
 
     private static GuideScene physicsAssembler() {

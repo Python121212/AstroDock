@@ -31,5 +31,6 @@
   "guide.astrodock.coil.1": "Spinning a magnet nearby changes the flux and generates charge.",
   "guide.astrodock.coil.2": "A comparator reads the stored charge from 0 to 15.",
   "guide.astrodock.coil.3": "Connected coils add turns, so more charge per rotation.",
-  "tooltip.astrodock.guide_hint": "Hold W over this item: open the guide"
+  "tooltip.astrodock.guide_hint": "Sneak + right-click on the block, or /astrodock guide: open the guide",
+  "message.astrodock.guide_none": "No AstroDock block to explain: look at one of its blocks or hold one of its items."
 }
