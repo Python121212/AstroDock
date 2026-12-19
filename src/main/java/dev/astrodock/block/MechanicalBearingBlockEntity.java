@@ -359,15 +359,21 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
             return;
         }
 
+        // The joint sits in the middle of the attached block rather than on the face between
+        // the block and the bearing. A block that pivots about its own centre never leaves its
+        // own cube, so it cannot grind into the bearing or the ground and the bearing can keep
+        // turning all the way round. Pivoting on the face made the block collide at a quarter
+        // turn and stop dead whenever the bearing pointed sideways.
         BlockPos plotAnchor = subLevel.getPlot().getCenterBlock();
+        BlockPos attachedPos = worldPosition.relative(facing);
         Vector3d worldAnchor = new Vector3d(
-                worldPosition.getX() + 0.5 + facing.getStepX() * 0.5,
-                worldPosition.getY() + 0.5 + facing.getStepY() * 0.5,
-                worldPosition.getZ() + 0.5 + facing.getStepZ() * 0.5);
+                attachedPos.getX() + 0.5,
+                attachedPos.getY() + 0.5,
+                attachedPos.getZ() + 0.5);
         Vector3d localAnchor = new Vector3d(
-                plotAnchor.getX() + 0.5 - facing.getStepX() * 0.5,
-                plotAnchor.getY() + 0.5 - facing.getStepY() * 0.5,
-                plotAnchor.getZ() + 0.5 - facing.getStepZ() * 0.5);
+                plotAnchor.getX() + 0.5,
+                plotAnchor.getY() + 0.5,
+                plotAnchor.getZ() + 0.5);
         Vector3d axis = new Vector3d(facing.getStepX(), facing.getStepY(), facing.getStepZ());
 
         try {
