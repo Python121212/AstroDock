@@ -44,29 +44,67 @@ public class SuperAdhesiveItem extends Item {
     public static final int USES = 64;
 
     private static final String CORNER_KEY = "GlueCorner";
+    private static final String CORNER_TIME_KEY = "GlueCornerTime";
+    /** A corner that was clicked this long ago is forgotten, so an old selection never traps you. */
+    private static final int SELECTION_TIMEOUT = 20 * 120;
 
     public SuperAdhesiveItem(final Properties properties) {
         super(properties);
     }
 
-    /** First corner of the selection, or {@code null} while none is pending. */
+    /**
+     * First corner of the selection, ignoring how old it is. Used for the outline so the marker is
+     * drawn even when the server has already dropped an old selection.
+     */
     @Nullable
     public static BlockPos selectedCorner(final ItemStack stack) {
-        final CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        if (data == null) {
-            return null;
-        }
-        final CompoundTag tag = data.copyTag();
+        final CompoundTag tag = customTag(stack);
         return tag.contains(CORNER_KEY) ? BlockPos.of(tag.getLong(CORNER_KEY)) : null;
     }
 
-    private static void setSelectedCorner(final ItemStack stack, @Nullable final BlockPos pos) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+    /**
+     * First corner that is still valid: a corner left over from minutes ago, or one that ended up
+     * somewhere far away, is thrown away so the next click simply starts a new selection.
+     */
+    @Nullable
+    private static BlockPos pendingCorner(final ItemStack stack, final Level level, final BlockPos clicked) {
+        final CompoundTag tag = customTag(stack);
+        if (!tag.contains(CORNER_KEY)) {
+            return null;
+        }
+        final BlockPos corner = BlockPos.of(tag.getLong(CORNER_KEY));
+        final long stamp = tag.getLong(CORNER_TIME_KEY);
+        final boolean expired = stamp != 0L && Math.abs(level.getGameTime() - stamp) > SELECTION_TIMEOUT;
+        final boolean lost = corner.distSqr(clicked) > (MAX_DISTANCE * MAX_DISTANCE) * 4.0;
+        if (expired || lost) {
+            clearCorner(stack);
+            return null;
+        }
+        return corner;
+    }
+
+    private static CompoundTag customTag(final ItemStack stack) {
+        final CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data == null ? new CompoundTag() : data.copyTag();
+    }
+
+    private static void setSelectedCorner(final ItemStack stack, @Nullable final BlockPos pos,
+                                          final long gameTime) {
+        final CompoundTag tag = customTag(stack);
         if (pos == null) {
             tag.remove(CORNER_KEY);
+            tag.remove(CORNER_TIME_KEY);
         } else {
             tag.putLong(CORNER_KEY, pos.asLong());
+            tag.putLong(CORNER_TIME_KEY, gameTime);
         }
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+
+    private static void clearCorner(final ItemStack stack) {
+        final CompoundTag tag = customTag(stack);
+        tag.remove(CORNER_KEY);
+        tag.remove(CORNER_TIME_KEY);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
@@ -84,7 +122,7 @@ public class SuperAdhesiveItem extends Item {
             // Sneak-click throws away a selection that was started by mistake.
             if (!level.isClientSide) {
                 final boolean had = selectedCorner(stack) != null;
-                setSelectedCorner(stack, null);
+                clearCorner(stack);
                 if (had) {
                     message(player, "message.astrodock.glue_cancelled");
                 }
@@ -98,33 +136,38 @@ public class SuperAdhesiveItem extends Item {
             return InteractionResult.PASS;
         }
 
-        final BlockPos corner = selectedCorner(stack);
+        final BlockPos corner = pendingCorner(stack, level, clicked);
         if (corner == null) {
-            setSelectedCorner(stack, clicked.immutable());
+            setSelectedCorner(stack, clicked.immutable(), level.getGameTime());
             message(player, "message.astrodock.glue_corner");
             return InteractionResult.CONSUME;
         }
 
+        if (corner.equals(clicked)) {
+            // Clicking the same block twice throws the selection away instead of gluing one block.
+            clearCorner(stack);
+            message(player, "message.astrodock.glue_cancelled");
+            return InteractionResult.CONSUME;
+        }
+
         if (Math.sqrt(corner.distSqr(clicked)) > MAX_DISTANCE) {
-            message(player, "message.astrodock.glue_too_far");
+            // Move the anchor here instead of leaving the player stuck on an unreachable corner.
+            setSelectedCorner(stack, clicked.immutable(), level.getGameTime());
+            message(player, "message.astrodock.glue_too_far",
+                    String.format(Locale.ROOT, "%.0f", MAX_DISTANCE));
             return InteractionResult.CONSUME;
         }
 
         final GlueRegion box = GlueRegion.of(corner, clicked);
         if (box.volume() > MAX_VOLUME) {
-            message(player, "message.astrodock.glue_too_big", String.valueOf(MAX_VOLUME));
-            return InteractionResult.CONSUME;
-        }
-
-        if (box.max().getY() <= serverLevel.getMinBuildHeight()
-                || box.min().getY() >= serverLevel.getMaxBuildHeight()) {
-            message(player, "message.astrodock.glue_too_far");
+            message(player, "message.astrodock.glue_too_big",
+                    String.format(Locale.ROOT, "%d", MAX_VOLUME));
             return InteractionResult.CONSUME;
         }
 
         final GlueData glue = GlueData.get(serverLevel);
         final GlueRegion merged = glue.add(box);
-        setSelectedCorner(stack, null);
+        clearCorner(stack);
         damageTube(stack, player);
         serverLevel.playSound(null, clicked, SoundEvents.SLIME_BLOCK_PLACE, SoundSource.PLAYERS, 0.7F, 1.1F);
         message(player, "message.astrodock.glue_done",

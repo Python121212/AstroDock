@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -28,6 +29,8 @@ import org.jetbrains.annotations.Nullable;
 public final class GlueRenderer {
     /** Boxes further away than this are not drawn. */
     private static final double VIEW_DISTANCE = 64.0;
+    /** Matches {@link SuperAdhesiveItem#MAX_DISTANCE}; a longer selection is drawn red. */
+    private static final double MAX_DISTANCE = SuperAdhesiveItem.MAX_DISTANCE;
 
     private GlueRenderer() {
     }
@@ -66,8 +69,13 @@ public final class GlueRenderer {
         final BlockPos corner = SuperAdhesiveItem.selectedCorner(held);
         if (corner != null && minecraft.hitResult instanceof BlockHitResult hit
                 && minecraft.hitResult.getType() == HitResult.Type.BLOCK) {
+            // Mark the anchor itself so the first corner is visible even when the box is far away.
+            LevelRenderer.renderLineBox(pose, lines, new AABB(corner).inflate(0.002),
+                    1.0F, 0.85F, 0.3F, 0.95F);
+            final boolean reachable = corner.distSqr(hit.getBlockPos()) <= MAX_DISTANCE * MAX_DISTANCE;
             LevelRenderer.renderLineBox(pose, lines,
-                    GlueRegion.of(corner, hit.getBlockPos()).outline(), 1.0F, 0.85F, 0.3F, 0.95F);
+                    GlueRegion.of(corner, hit.getBlockPos()).outline(),
+                    reachable ? 1.0F : 0.95F, reachable ? 0.85F : 0.25F, reachable ? 0.3F : 0.25F, 0.95F);
         }
 
         buffers.endBatch(RenderType.lines());

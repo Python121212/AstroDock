@@ -56,7 +56,7 @@
   "message.astrodock.glue_done": "Glued %1$s blocks together.",
   "message.astrodock.glue_cancelled": "Selection cancelled.",
   "message.astrodock.glue_too_big": "That box is too big (limit %1$s blocks).",
-  "message.astrodock.glue_too_far": "The corners are too far apart.",
+  "message.astrodock.glue_too_far": "The corners are more than %1$s blocks apart. Moved the first corner here.",
   "message.astrodock.glue_removed": "Glue removed.",
   "message.astrodock.glue_empty": "The tube is empty.",
   "message.astrodock.assemble_glued": "Physicalized %1$s glued blocks.",
