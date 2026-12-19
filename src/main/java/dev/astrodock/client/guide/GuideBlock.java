@@ -5,6 +5,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.TreeMap;
 
 /**
@@ -14,8 +15,8 @@ import java.util.TreeMap;
 public final class GuideBlock {
     private final BlockPos pos;
     private final BlockState initialState;
-    private final Map<Double, BlockState> stateSwaps = new TreeMap<>();
-    private final Map<Double, Spin> spins = new TreeMap<>();
+    private final NavigableMap<Double, BlockState> stateSwaps = new TreeMap<>();
+    private final NavigableMap<Double, Spin> spins = new TreeMap<>();
 
     private double appearAt = -1.0D;
     private double vanishAt = Double.MAX_VALUE;
