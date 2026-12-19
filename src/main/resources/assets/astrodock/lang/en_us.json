@@ -4,5 +4,9 @@
   "block.astrodock.magnet": "Magnet",
   "itemGroup.astrodock": "AstroDock",
   "block.astrodock.coil": "Coil",
-  "message.astrodock.coil_status": "Coil: %1$s turns, field %2$s, flux %3$s, charge %4$s/%5$s"
+  "message.astrodock.coil_status": "Coil: %1$s turns, field %2$s, flux %3$s, charge %4$s/%5$s",
+  "tooltip.astrodock.physics_assembler": "Lower the lever to physicalize this block\nand the block it is attached to.\nPhysicalized blocks can be punched around.",
+  "tooltip.astrodock.mechanical_bearing": "Empty-hand right click spins the block in front of it\nat 4 rotations per minute.\nRight click again to put it back.\nWorks while physicalized, too.",
+  "tooltip.astrodock.magnet": "Red face is the north pole, blue is the south pole.\nDropped iron items are pulled towards the nearest pole.\nConnected magnets are stronger.",
+  "tooltip.astrodock.coil": "Generates charge from a changing magnetic flux.\nSpin a magnet nearby with a bearing.\nConnected coils add turns.\nComparators read the stored charge."
 }
