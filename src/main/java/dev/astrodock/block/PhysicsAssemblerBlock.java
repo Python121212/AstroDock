@@ -1,13 +1,10 @@
 package dev.astrodock.block;
 
-import dev.astrodock.glue.GlueData;
-import dev.astrodock.glue.GlueRegion;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerLevel;
@@ -32,8 +29,6 @@ import java.util.List;
 public class PhysicsAssemblerBlock extends Block {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final BooleanProperty LEVER_RAISED = BooleanProperty.create("raised");
-    /** Ceiling for one glued body, matching the largest selection the super adhesive accepts. */
-    private static final int MAX_GLUED_BLOCKS = 1024;
 
     public PhysicsAssemblerBlock(Properties properties) {
         super(properties);
@@ -76,14 +71,13 @@ public class PhysicsAssemblerBlock extends Block {
             // Lowering the lever is the activation action. Move the mounted block and the
             // assembler together; other adjacent blocks are deliberately not gathered.
             if (!raised && level instanceof ServerLevel serverLevel) {
-                physicalizeMountedBlock(serverLevel, pos, state.getValue(FACING), player);
+                physicalizeMountedBlock(serverLevel, pos, state.getValue(FACING));
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    private static void physicalizeMountedBlock(ServerLevel level, BlockPos assemblerPos, Direction facing,
-                                                final Player player) {
+    private static void physicalizeMountedBlock(ServerLevel level, BlockPos assemblerPos, Direction facing) {
         BlockPos targetPos = assemblerPos.relative(facing.getOpposite());
         if (!level.hasChunkAt(targetPos)) {
             return;
@@ -112,26 +106,6 @@ public class PhysicsAssemblerBlock extends Block {
             }
         }
 
-        // Everything inside a glued box joins the same body, which is what keeps a build in one
-        // piece instead of physicalizing only the block under the assembler.
-        final GlueRegion glued = GlueData.get(level).regionContaining(targetPos);
-        if (glued != null) {
-            for (final BlockPos pos : glued.blocks()) {
-                if (blocks.size() >= MAX_GLUED_BLOCKS) {
-                    break;
-                }
-                if (pos.equals(assemblerPos) || !level.hasChunkAt(pos)) {
-                    continue;
-                }
-                final BlockState state = level.getBlockState(pos);
-                if (state.isAir() || state.getDestroySpeed(level, pos) < 0.0F
-                        || Sable.HELPER.getContaining(level, pos) != null) {
-                    continue;
-                }
-                blocks.add(pos.immutable());
-            }
-        }
-
         // Sable uses inclusive bounds; keep a one-block margin for tracking points.
         int minX = Math.min(targetPos.getX(), assemblerPos.getX()) - 1;
         int minY = Math.min(targetPos.getY(), assemblerPos.getY()) - 1;
@@ -151,16 +125,11 @@ public class PhysicsAssemblerBlock extends Block {
 
         try {
             var subLevel = SubLevelAssemblyHelper.assembleBlocks(level, targetPos, blocks, bounds);
-            if (glued != null) {
-                player.displayClientMessage(Component.translatable("message.astrodock.assemble_glued",
-                        blocks.size()), true);
-            }
             if (startBearing && level.getBlockEntity(subLevel.getPlot().getCenterBlock())
                     instanceof MechanicalBearingBlockEntity bearing) {
                 bearing.toggleAssembly(level, targetState.getValue(MechanicalBearingBlock.FACING));
             }
         } catch (RuntimeException exception) {
-            player.displayClientMessage(Component.translatable("message.astrodock.assemble_failed"), true);
             // A block with unsupported Sable physics data should not crash the server.
             dev.astrodock.AstroDock.LOGGER.error(
                     "Could not physicalize assembler and mounted block at {} and {}", assemblerPos, targetPos, exception);

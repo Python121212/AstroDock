@@ -28,8 +28,6 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import dev.astrodock.block.CoilBlock;
 import dev.astrodock.block.CoilBlockEntity;
 import dev.astrodock.block.HandleBlock;
@@ -38,11 +36,7 @@ import dev.astrodock.block.MagnetBlockEntity;
 import dev.astrodock.block.MechanicalBearingBlock;
 import dev.astrodock.block.MechanicalBearingBlockEntity;
 import dev.astrodock.block.PhysicsAssemblerBlock;
-import dev.astrodock.commands.GlueCommand;
-import dev.astrodock.event.GlueRemovalHandler;
 import dev.astrodock.event.PhysicalBlockInteractionSounds;
-import dev.astrodock.item.SuperAdhesiveItem;
-import dev.astrodock.net.GlueSyncPayload;
 import dev.astrodock.item.TooltipArmorItem;
 import dev.astrodock.item.TooltipBlockItem;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -135,11 +129,6 @@ public class AstroDock {
             ITEMS.registerItem("handle", properties -> new TooltipBlockItem(HANDLE.get(),
                     properties, "tooltip.astrodock.handle"));
 
-    // Super adhesive; glues a box of blocks so the assembler moves them as one body.
-    public static final DeferredItem<SuperAdhesiveItem> SUPER_ADHESIVE_ITEM = ITEMS.registerItem(
-            "super_adhesive",
-            properties -> new SuperAdhesiveItem(properties.durability(SuperAdhesiveItem.USES)));
-
     // Creates a creative tab with the id "astrodock:astrodock_tab" for the example item, that is placed after the combat tab
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_MODE_TABS.register("astrodock_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.astrodock")) //The language key for the title of your CreativeModeTab
@@ -152,7 +141,6 @@ public class AstroDock {
                 output.accept(COIL_ITEM.get());
                 output.accept(HANDLE_ITEM.get());
                 output.accept(MECHANICAL_GOGGLES_ITEM.get());
-                output.accept(SUPER_ADHESIVE_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
@@ -160,7 +148,6 @@ public class AstroDock {
     public AstroDock(IEventBus modEventBus, ModContainer modContainer) {
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
-        modEventBus.addListener(this::registerPayloads);
 
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modEventBus);
@@ -176,16 +163,9 @@ public class AstroDock {
         // Do not add this line if there are no @SubscribeEvent-annotated functions in this class, like onServerStarting() below.
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.register(new PhysicalBlockInteractionSounds());
-        NeoForge.EVENT_BUS.register(new GlueRemovalHandler());
-        NeoForge.EVENT_BUS.register(new GlueCommand());
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
-    }
-
-    private void registerPayloads(final RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("1");
-        registrar.playToClient(GlueSyncPayload.TYPE, GlueSyncPayload.STREAM_CODEC, GlueSyncPayload::handle);
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

@@ -10,10 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3d;
@@ -27,14 +25,10 @@ import java.util.List;
  * The coil measures the magnetic flux through itself and converts the flux <em>change</em> into
  * energy, so a magnet has to move or spin: a magnet that stands still produces nothing. Connected
  * coils add turns, which multiplies the induced energy, and the stored charge can be read with a
- * comparator or with the mechanical goggles.
+ * comparator or by right-clicking the coil.
  */
 public final class CoilBlockEntity extends BlockEntity implements BlockEntitySubLevelActor {
     private static final String ENERGY_KEY = "CoilEnergy";
-    private static final String TURNS_KEY = "CoilTurns";
-    private static final String FIELD_KEY = "CoilField";
-    private static final String FLUX_KEY = "CoilFlux";
-    private static final String RATE_KEY = "CoilRate";
     private static final int MAX_TURNS = 32;
     /** Magnets within this many blocks contribute to the flux. */
     private static final double FIELD_RANGE = 4.0;
@@ -48,8 +42,6 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
     public static final float CHARGE_PER_UNIT = CAPACITY_PER_TURN;
     private static final int REFRESH_INTERVAL = 10;
     private static final int SAVE_INTERVAL = 20;
-    /** The generation rate is averaged over this many ticks, which is one second. */
-    private static final int RATE_WINDOW = 20;
 
     private int turns = 1;
     private int field;
@@ -61,22 +53,9 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
     private double lastFlux;
     private boolean fluxKnown;
 
-    /** Charge accepted since {@link #windowStart}, used to measure the generation rate. */
-    private double generatedThisWindow;
-    /** Charge produced per tick, averaged over the last second (FE/t). */
-    private double generationRate;
-    private long windowStart = Long.MIN_VALUE;
-
-    // Last values the client was told about, so the goggles only get packets when something moved.
-    private int syncedTurns = -1;
-    private int syncedField = -1;
-    private float syncedEnergy = -1.0F;
-    private double syncedRate = Double.NaN;
-
     private long turnsCheckedAt = Long.MIN_VALUE;
     private long fieldCheckedAt = Long.MIN_VALUE;
     private long savedAt = Long.MIN_VALUE;
-    private long lastSyncedAt = Long.MIN_VALUE;
 
     public CoilBlockEntity(BlockPos pos, BlockState state) {
         super(AstroDock.COIL_BLOCK_ENTITY.get(), pos, state);
@@ -109,11 +88,6 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
         return flux;
     }
 
-    /** Charge produced per tick, averaged over the last second (FE/t). */
-    public double getGenerationRate() {
-        return generationRate;
-    }
-
     public float getEnergy() {
         return energy;
     }
@@ -138,7 +112,6 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
         }
         energy += accepted;
         setChanged();
-        syncNow();
         return accepted;
     }
 
@@ -173,45 +146,6 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
             savedEnergy = energy;
             setChanged();
         }
-
-        if (windowStart == Long.MIN_VALUE || now < windowStart) {
-            windowStart = now;
-            generatedThisWindow = 0.0;
-        } else if (now - windowStart >= RATE_WINDOW) {
-            generationRate = generatedThisWindow / (now - windowStart);
-            generatedThisWindow = 0.0;
-            windowStart = now;
-        }
-
-        syncIfChanged(level, now);
-    }
-
-    /** Sends the synced values to nearby clients when they changed, so the goggles stay live. */
-    private void syncIfChanged(final ServerLevel level, final long now) {
-        if (lastSyncedAt != Long.MIN_VALUE && now - lastSyncedAt < REFRESH_INTERVAL) {
-            return;
-        }
-        lastSyncedAt = now;
-        final boolean changed = turns != syncedTurns
-                || field != syncedField
-                || Math.abs(energy - syncedEnergy) >= 0.5F
-                || Double.isNaN(syncedRate)
-                || Math.abs(generationRate - syncedRate) >= 0.5;
-        if (changed) {
-            syncNow();
-        }
-    }
-
-    /** Pushes the synced values immediately; called when a crank adds charge. */
-    private void syncNow() {
-        if (!(getLevel() instanceof ServerLevel serverLevel)) {
-            return;
-        }
-        syncedTurns = turns;
-        syncedField = field;
-        syncedEnergy = energy;
-        syncedRate = generationRate;
-        serverLevel.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
     private void updateFlux() {
@@ -250,8 +184,6 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
         double induced = Math.abs(flux - lastFlux) * turns * INDUCTION_GAIN;
         lastFlux = flux;
         if (induced > 0.0) {
-            // The rate shows what the coil generates, even once it is too full to keep the charge.
-            generatedThisWindow += induced;
             energy = Math.min(capacity(), (float) (energy + induced));
         }
     }
@@ -284,49 +216,16 @@ public final class CoilBlockEntity extends BlockEntity implements BlockEntitySub
         return currentLevel == null ? null : Sable.HELPER.getContaining(currentLevel, worldPosition);
     }
 
-    /** Values the client needs for the goggles; small enough to live in every update packet. */
-    private void writeSync(final CompoundTag tag) {
-        tag.putFloat(ENERGY_KEY, energy);
-        tag.putInt(TURNS_KEY, turns);
-        tag.putInt(FIELD_KEY, field);
-        tag.putDouble(FLUX_KEY, flux);
-        tag.putDouble(RATE_KEY, generationRate);
-    }
-
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = new CompoundTag();
-        writeSync(tag);
-        return tag;
-    }
-
-    @Override
-    public ClientboundBlockEntityDataPacket getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
-    }
-
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        writeSync(tag);
+        tag.putFloat(ENERGY_KEY, energy);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         energy = tag.getFloat(ENERGY_KEY);
-        if (tag.contains(TURNS_KEY)) {
-            turns = Math.max(1, tag.getInt(TURNS_KEY));
-        }
-        if (tag.contains(FIELD_KEY)) {
-            field = tag.getInt(FIELD_KEY);
-        }
-        if (tag.contains(FLUX_KEY)) {
-            flux = tag.getDouble(FLUX_KEY);
-        }
-        if (tag.contains(RATE_KEY)) {
-            generationRate = tag.getDouble(RATE_KEY);
-        }
         fluxKnown = false;
     }
 }
