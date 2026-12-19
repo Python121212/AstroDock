@@ -23,6 +23,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
@@ -34,7 +35,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Server-side assembly and rotary-joint controller for a Mechanical Bearing. */
-public final class MechanicalBearingBlockEntity extends BlockEntity implements BlockEntitySubLevelActor {
+public class MechanicalBearingBlockEntity extends BlockEntity implements BlockEntitySubLevelActor {
     private static final String SUBLEVEL_ID_KEY = "BearingSubLevel";
     private static final double ROTATIONS_PER_MINUTE = 4.0;
     /** Angular velocity the bearing drives its block at, in radians per second. */
@@ -54,7 +55,22 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
     private boolean releasing;
 
     public MechanicalBearingBlockEntity(BlockPos pos, BlockState state) {
-        super(AstroDock.MECHANICAL_BEARING_BLOCK_ENTITY.get(), pos, state);
+        this(AstroDock.MECHANICAL_BEARING_BLOCK_ENTITY.get(), pos, state);
+    }
+
+    /** Subclasses that reuse the bearing mechanism, such as the electric motor, pass their own type. */
+    protected MechanicalBearingBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+
+    /** Angular velocity this bearing drives its attached block at, in radians per second. */
+    protected double targetAngularVelocity(ServerLevel level) {
+        return TARGET_ANGULAR_VELOCITY;
+    }
+
+    /** True while a block is currently attached and being driven. */
+    protected boolean hasAssembly() {
+        return subLevelId != null;
     }
 
     public static void serverTick(net.minecraft.world.level.Level level, BlockPos pos, BlockState state,
@@ -100,7 +116,8 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
         if (attached == null || attached.isRemoved() || rotaryJoint == null || !rotaryJoint.isValid()) {
             return;
         }
-        driveRotation(attached, subLevel, getBlockState().getValue(MechanicalBearingBlock.FACING), timeStep);
+        driveRotation(subLevel.getLevel(), attached, subLevel,
+                getBlockState().getValue(MechanicalBearingBlock.FACING), timeStep);
     }
 
     private void tickServer(ServerLevel level, BlockState state) {
@@ -130,7 +147,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
         // A bearing that sits in the world is ticked by the chunk ticker, so it drives the
         // rotation from here. Bearings on a sub-level drive it in sable$physicsTick instead.
         if (parent == null && rotaryJoint != null && rotaryJoint.isValid()) {
-            driveRotation(subLevel, null, facing, 1.0 / TICKS_PER_SECOND);
+            driveRotation(level, subLevel, null, facing, 1.0 / TICKS_PER_SECOND);
         }
     }
 
@@ -142,8 +159,8 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
      * accumulated across joint re-creation the target and the joint reference frame disagreed,
      * which whipped the block around at high speed. A velocity target has no such reference.
      */
-    private static void driveRotation(ServerSubLevel subLevel, @Nullable ServerSubLevel parent, Direction facing,
-                                      double deltaSeconds) {
+    private void driveRotation(ServerLevel level, ServerSubLevel subLevel, @Nullable ServerSubLevel parent,
+                               Direction facing, double deltaSeconds) {
         RigidBodyHandle handle = RigidBodyHandle.of(subLevel);
         if (handle == null || !handle.isValid()) {
             return;
@@ -151,7 +168,7 @@ public final class MechanicalBearingBlockEntity extends BlockEntity implements B
 
         Vector3d axis = rotationAxis(parent, facing);
         double currentRate = handle.getAngularVelocity(new Vector3d()).dot(axis);
-        double targetRate = TARGET_ANGULAR_VELOCITY;
+        double targetRate = targetAngularVelocity(level);
         if (parent != null) {
             // Keep the same speed relative to the bearing, even when the bearing itself moves.
             RigidBodyHandle parentHandle = RigidBodyHandle.of(parent);

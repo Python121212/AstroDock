@@ -4,7 +4,7 @@
   "block.astrodock.magnet": "磁石",
   "itemGroup.astrodock": "AstroDock",
   "block.astrodock.coil": "コイル",
-  "message.astrodock.coil_status": "コイル: %1$s 巻 / 磁場 %2$s / 磁束 %3$s / 蓄電 %4$s/%5$s",
+  "message.astrodock.coil_status": "コイル: %1$s 巻 / 磁場 %2$s / 磁束 %3$s / 蓄電 %4$s/%5$s 単位",
   "tooltip.astrodock.physics_assembler": "レバーを下げると、本体と取り付け先の\nブロック1個が物理化されます。\n物理化したブロックはパンチで動かせます。",
   "tooltip.astrodock.mechanical_bearing": "空手で右クリックすると、向いている面の\nブロックを毎分4回転で回します。\nもう一度右クリックで元の位置に戻ります。\n物理化した状態でも動作します。",
   "tooltip.astrodock.magnet": "赤い面がN極、青い面がS極です。\n落ちている鉄系アイテムを近い極へ引き寄せます。\n面でつなげると強くなります。",
@@ -32,5 +32,15 @@
   "guide.astrodock.coil.2": "中心で磁石を回すと、磁束が変化して発電します。",
   "guide.astrodock.coil.3": "蓄電量はコンパレーターで0〜15。連結すると巻き数が増えます。",
   "tooltip.astrodock.guide_hint": "W: ガイドを開く（ワールドではしゃがみ＋右クリック）",
-  "message.astrodock.guide_none": "ガイドできるブロックがありません。AstroDockのブロックを見るか、アイテムを持ってください。"
+  "message.astrodock.guide_none": "ガイドできるブロックがありません。AstroDockのブロックを見るか、アイテムを持ってください。",
+  "block.astrodock.electric_motor": "電気モーター",
+  "tooltip.astrodock.electric_motor": "隣接するコイルの蓄電を使って、\n向いている面のブロックを回します。\n1回転で電気1単位を消費します。\n右クリックで起動／停止します。",
+  "message.astrodock.motor_status": "モーター: %1$s / 周囲の蓄電 %2$s 単位",
+  "message.astrodock.motor_idle": "停止",
+  "message.astrodock.motor_running": "稼働中",
+  "message.astrodock.motor_unpowered": "電気不足",
+  "guide.astrodock.scene.electric_motor": "電気モーター",
+  "guide.astrodock.electric_motor.1": "回したいブロックに面を合わせてモーターを置きます。",
+  "guide.astrodock.electric_motor.2": "隣にコイルを置くと、その蓄電を使って回ります。",
+  "guide.astrodock.electric_motor.3": "1回転で電気1単位を消費するので、コイルが多いほど長く動きます。"
 }

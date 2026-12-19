@@ -2,6 +2,7 @@ package dev.astrodock.client.guide;
 
 import dev.astrodock.AstroDock;
 import dev.astrodock.block.CoilBlock;
+import dev.astrodock.block.ElectricMotorBlock;
 import dev.astrodock.block.MagnetBlock;
 import dev.astrodock.block.MechanicalBearingBlock;
 import dev.astrodock.block.PhysicsAssemblerBlock;
@@ -67,12 +68,14 @@ public final class GuideScenes {
         built.add(mechanicalBearing());
         built.add(magnet());
         built.add(coil());
+        built.add(electricMotor());
 
         final Map<Item, GuideScene> map = new HashMap<>();
         map.put(AstroDock.PHYSICS_ASSEMBLER_ITEM.get(), built.get(0));
         map.put(AstroDock.MECHANICAL_BEARING_ITEM.get(), built.get(1));
         map.put(AstroDock.MAGNET_ITEM.get(), built.get(2));
         map.put(AstroDock.COIL_ITEM.get(), built.get(3));
+        map.put(AstroDock.ELECTRIC_MOTOR_ITEM.get(), built.get(4));
 
         final Map<Block, GuideScene> blockMap = new HashMap<>();
         for (final Map.Entry<Item, GuideScene> entry : map.entrySet()) {
@@ -199,6 +202,31 @@ public final class GuideScenes {
         scene.caption(14.0D, 100.0D);
         scene.caption(100.0D, 170.0D);
         scene.caption(170.0D, 245.0D);
+        return scene;
+    }
+
+    private static GuideScene electricMotor() {
+        final GuideScene scene = new GuideScene("electric_motor",
+                new ItemStack(AstroDock.ELECTRIC_MOTOR_ITEM.get()), CENTER, 220.0D);
+        plate(scene);
+
+        final BlockState motor = AstroDock.ELECTRIC_MOTOR.get().defaultBlockState()
+                .setValue(ElectricMotorBlock.FACING, Direction.UP);
+        final BlockState coil = AstroDock.COIL.get().defaultBlockState()
+                .setValue(CoilBlock.FACING, Direction.UP);
+        final BlockState rotating = AstroDock.MAGNET.get().defaultBlockState()
+                .setValue(MagnetBlock.FACING, Direction.NORTH);
+
+        scene.block(new BlockPos(2, 0, 2), motor);
+        // The motor spends the charge of the coils that touch it.
+        scene.block(new BlockPos(1, 0, 2), coil).appearAt(0.0D);
+        scene.block(new BlockPos(3, 0, 2), coil).appearAt(30.0D);
+        scene.block(new BlockPos(2, 1, 2), rotating)
+                .spin(50.0D, 210.0D, 0.0F, 1920.0F);
+
+        scene.caption(10.0D, 80.0D);
+        scene.caption(80.0D, 150.0D);
+        scene.caption(150.0D, 215.0D);
         return scene;
     }
 
