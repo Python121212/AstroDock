@@ -25,7 +25,7 @@ import java.util.Map;
 
 /** Hand written guide scenes for every AstroDock block. */
 public final class GuideScenes {
-    private static final Vec3 CENTER = new Vec3(2.5D, 0.9D, 2.5D);
+    private static final Vec3 CENTER = new Vec3(2.5D, 1.0D, 2.5D);
     private static final int FLOOR_Y = -1;
     private static final int FLOOR_RADIUS = 2;
 
@@ -88,38 +88,39 @@ public final class GuideScenes {
 
     private static GuideScene physicsAssembler() {
         final GuideScene scene = new GuideScene("physics_assembler",
-                new ItemStack(AstroDock.PHYSICS_ASSEMBLER_ITEM.get()), CENTER, 210.0D);
-        floor(scene);
+                new ItemStack(AstroDock.PHYSICS_ASSEMBLER_ITEM.get()), CENTER, 215.0D);
+        plate(scene);
 
-        final BlockState assemblerIdle = assemblerState(true);
-        final BlockState assemblerActive = assemblerState(false);
+        final BlockState idle = assemblerState(true);
+        final BlockState active = assemblerState(false);
         final BlockState mounted = AstroDock.MAGNET.get().defaultBlockState()
                 .setValue(MagnetBlock.FACING, Direction.NORTH);
+        final Vec3 lift = new Vec3(0.0D, 1.05D, 0.0D);
 
         // The assembler grabs the block on the opposite side of its face, so the magnet sits below it.
         scene.block(new BlockPos(2, 0, 2), mounted)
-                .move(60.0D, 74.0D, Vec3.ZERO, new Vec3(0.0D, 0.6D, 0.0D))
-                .bob(74.0D, 0.08D, 44.0D)
-                .move(150.0D, 164.0D, new Vec3(0.0D, 0.6D, 0.0D), Vec3.ZERO)
-                .bob(164.0D, 0.0D, 44.0D);
-        scene.block(new BlockPos(2, 1, 2), assemblerIdle)
-                .stateAt(60.0D, assemblerActive)
-                .stateAt(150.0D, assemblerIdle)
-                .move(60.0D, 74.0D, Vec3.ZERO, new Vec3(0.0D, 0.6D, 0.0D))
-                .bob(74.0D, 0.08D, 44.0D)
-                .move(150.0D, 164.0D, new Vec3(0.0D, 0.6D, 0.0D), Vec3.ZERO)
-                .bob(164.0D, 0.0D, 44.0D);
+                .move(45.0D, 62.0D, Vec3.ZERO, lift)
+                .bob(62.0D, 0.13D, 46.0D)
+                .move(140.0D, 157.0D, lift, Vec3.ZERO)
+                .bob(157.0D, 0.0D, 46.0D);
+        scene.block(new BlockPos(2, 1, 2), idle)
+                .stateAt(45.0D, active)
+                .stateAt(140.0D, idle)
+                .move(45.0D, 62.0D, Vec3.ZERO, lift)
+                .bob(62.0D, 0.13D, 46.0D)
+                .move(140.0D, 157.0D, lift, Vec3.ZERO)
+                .bob(157.0D, 0.0D, 46.0D);
 
-        scene.caption(10.0D, 70.0D);
-        scene.caption(70.0D, 145.0D);
-        scene.caption(145.0D, 205.0D);
+        scene.caption(10.0D, 66.0D);
+        scene.caption(66.0D, 140.0D);
+        scene.caption(140.0D, 210.0D);
         return scene;
     }
 
     private static GuideScene mechanicalBearing() {
         final GuideScene scene = new GuideScene("mechanical_bearing",
-                new ItemStack(AstroDock.MECHANICAL_BEARING_ITEM.get()), CENTER, 190.0D);
-        floor(scene);
+                new ItemStack(AstroDock.MECHANICAL_BEARING_ITEM.get()), CENTER, 215.0D);
+        plate(scene);
 
         final BlockState bearing = AstroDock.MECHANICAL_BEARING.get().defaultBlockState()
                 .setValue(MechanicalBearingBlock.FACING, Direction.UP);
@@ -127,19 +128,21 @@ public final class GuideScenes {
                 .setValue(MagnetBlock.FACING, Direction.NORTH);
 
         scene.block(new BlockPos(2, 0, 2), bearing);
+        // Four turns, then a short spin down when the bearing is switched off again.
         scene.block(new BlockPos(2, 1, 2), rotating)
-                .spin(40.0D, 175.0D, 0.0F, 1440.0F);
+                .spin(30.0D, 155.0D, 0.0F, 1440.0F)
+                .spin(155.0D, 200.0D, 1440.0F, 1660.0F);
 
-        scene.caption(10.0D, 65.0D);
-        scene.caption(65.0D, 125.0D);
-        scene.caption(125.0D, 185.0D);
+        scene.caption(10.0D, 70.0D);
+        scene.caption(70.0D, 145.0D);
+        scene.caption(145.0D, 210.0D);
         return scene;
     }
 
     private static GuideScene magnet() {
         final GuideScene scene = new GuideScene("magnet",
-                new ItemStack(AstroDock.MAGNET_ITEM.get()), CENTER, 220.0D);
-        floor(scene);
+                new ItemStack(AstroDock.MAGNET_ITEM.get()), CENTER, 230.0D);
+        plate(scene);
 
         final BlockState magnet = AstroDock.MAGNET.get().defaultBlockState()
                 .setValue(MagnetBlock.FACING, Direction.NORTH);
@@ -147,45 +150,47 @@ public final class GuideScenes {
 
         // Loose iron gets pulled toward the pole that faces it.
         scene.item(new ItemStack(Items.IRON_INGOT),
-                        new Vec3(2.5D, 3.4D, -1.4D), new Vec3(2.5D, 0.9D, 1.55D), 40.0D, 95.0D)
-                .arc(0.9D);
+                        new Vec3(0.4D, 2.6D, 4.6D), new Vec3(2.5D, 1.05D, 1.55D), 35.0D, 95.0D)
+                .arc(1.4D);
         scene.item(new ItemStack(Items.IRON_INGOT),
-                        new Vec3(5.0D, 2.8D, 2.5D), new Vec3(3.45D, 0.9D, 2.5D), 55.0D, 110.0D)
-                .arc(0.6D);
+                        new Vec3(4.9D, 3.1D, 2.4D), new Vec3(3.5D, 1.05D, 2.5D), 50.0D, 110.0D)
+                .arc(1.1D);
+        scene.item(new ItemStack(Items.IRON_INGOT),
+                        new Vec3(2.6D, 2.2D, -0.3D), new Vec3(2.5D, 1.05D, 3.45D), 20.0D, 80.0D)
+                .arc(0.8D);
 
         // A second magnet placed face to face widens the field.
-        scene.block(new BlockPos(1, 0, 2), magnet)
-                .appearAt(140.0D)
-                .spin(0.0D, 1.0F, 0.0F, 0.0F);
+        scene.block(new BlockPos(1, 0, 2), magnet).appearAt(150.0D);
 
-        scene.caption(10.0D, 60.0D);
-        scene.caption(60.0D, 135.0D);
-        scene.caption(135.0D, 215.0D);
+        scene.caption(10.0D, 65.0D);
+        scene.caption(65.0D, 145.0D);
+        scene.caption(145.0D, 225.0D);
         return scene;
     }
 
     private static GuideScene coil() {
         final GuideScene scene = new GuideScene("coil",
-                new ItemStack(AstroDock.COIL_ITEM.get()), CENTER, 240.0D);
-        floor(scene);
+                new ItemStack(AstroDock.COIL_ITEM.get()), CENTER, 250.0D);
+        plate(scene);
 
-        scene.block(new BlockPos(2, 0, 1), coilState(Direction.SOUTH));
-        scene.block(new BlockPos(2, 0, 3), coilState(Direction.NORTH));
-        scene.block(new BlockPos(1, 0, 2), coilState(Direction.EAST));
-        scene.block(new BlockPos(3, 0, 2), coilState(Direction.WEST));
-
-        // Two more coils arrive later to explain that connected coils add turns.
-        scene.block(new BlockPos(2, 0, 0), coilState(Direction.SOUTH)).appearAt(150.0D);
-        scene.block(new BlockPos(2, 0, 4), coilState(Direction.NORTH)).appearAt(150.0D);
+        // A row of coils with the winding axis pointing up, so the magnet can spin above them.
+        scene.block(new BlockPos(1, 0, 2), coilState(Direction.UP));
+        scene.block(new BlockPos(2, 0, 2), coilState(Direction.UP));
+        scene.block(new BlockPos(3, 0, 2), coilState(Direction.UP));
 
         final BlockState spinning = AstroDock.MAGNET.get().defaultBlockState()
                 .setValue(MagnetBlock.FACING, Direction.NORTH);
-        scene.block(new BlockPos(2, 0, 2), spinning).spin(30.0D, 235.0D, 0.0F, 3600.0F);
+        scene.block(new BlockPos(2, 1, 2), spinning).spin(30.0D, 245.0D, 0.0F, 2880.0F);
 
-        scene.gauge(60.0D, 230.0D, 0.05D, 0.95D);
-        scene.caption(20.0D, 90.0D);
-        scene.caption(90.0D, 160.0D);
-        scene.caption(160.0D, 235.0D);
+        // Two more coils arrive later to explain that connected coils add turns.
+        scene.block(new BlockPos(2, 0, 1), coilState(Direction.UP)).appearAt(150.0D);
+        scene.block(new BlockPos(2, 0, 3), coilState(Direction.UP)).appearAt(150.0D);
+
+        scene.gauge(55.0D, 150.0D, 0.04D, 0.48D);
+        scene.gauge(150.0D, 240.0D, 0.48D, 0.96D);
+        scene.caption(20.0D, 95.0D);
+        scene.caption(95.0D, 165.0D);
+        scene.caption(165.0D, 245.0D);
         return scene;
     }
 
@@ -199,15 +204,14 @@ public final class GuideScenes {
         return AstroDock.COIL.get().defaultBlockState().setValue(CoilBlock.FACING, facing);
     }
 
-    private static void floor(final GuideScene scene) {
-        final BlockState ground = Blocks.DEEPSLATE_TILES.defaultBlockState();
+    /** A two tone base plate so the miniature reads as a small platform instead of a floating blob. */
+    private static void plate(final GuideScene scene) {
+        final BlockState border = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
+        final BlockState inner = Blocks.DEEPSLATE_TILES.defaultBlockState();
         for (int x = -FLOOR_RADIUS; x <= FLOOR_RADIUS; x++) {
             for (int z = -FLOOR_RADIUS; z <= FLOOR_RADIUS; z++) {
-                final boolean edge = Math.abs(x) == FLOOR_RADIUS && Math.abs(z) == FLOOR_RADIUS;
-                if (edge) {
-                    continue;
-                }
-                scene.block(new BlockPos(2 + x, FLOOR_Y, 2 + z), ground);
+                final boolean edge = Math.abs(x) == FLOOR_RADIUS || Math.abs(z) == FLOOR_RADIUS;
+                scene.block(new BlockPos(2 + x, FLOOR_Y, 2 + z), edge ? border : inner);
             }
         }
     }

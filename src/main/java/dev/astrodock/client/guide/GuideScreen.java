@@ -19,9 +19,10 @@ public final class GuideScreen extends Screen {
     private GuideScene scene;
     private double time;
     private boolean paused;
-    private float yaw = 34.0F;
-    private float pitch = 20.0F;
+    private float yaw = 28.0F;
+    private float pitch = 30.0F;
     private float zoom = 1.0F;
+    private double orbit;
 
     private boolean dragging;
     private double dragX;
@@ -70,6 +71,9 @@ public final class GuideScreen extends Screen {
         if (this.scene.duration() > 0.0D && this.time > this.scene.duration()) {
             this.time = 0.0D;
         }
+        if (!this.dragging) {
+            this.orbit += 0.22D;
+        }
     }
 
     @Override
@@ -98,8 +102,8 @@ public final class GuideScreen extends Screen {
         graphics.fill(this.viewX0, this.viewY0, this.viewX1, this.viewY0 + 1, 0xFF1E2534);
 
         final double renderTime = this.time + (this.paused ? 0.0D : partialTick);
-        GuideRenderer.render(graphics, this.scene, renderTime, this.yaw, this.pitch, this.zoom,
-                this.viewX0, this.viewY0, this.viewX1, this.viewY1);
+        GuideRenderer.render(graphics, this.scene, renderTime, (float) (this.yaw + this.orbit), this.pitch,
+                this.zoom, this.viewX0, this.viewY0, this.viewX1, this.viewY1);
 
         this.renderGauge(graphics, renderTime);
         this.renderTimeline(graphics, renderTime);
@@ -129,8 +133,7 @@ public final class GuideScreen extends Screen {
     }
 
     private void renderGauge(final GuiGraphics graphics, final double renderTime) {
-        final GuideScene.Gauge gauge = this.scene.gauge();
-        if (gauge == null) {
+        if (!this.scene.hasGauge()) {
             return;
         }
         final int gx = this.viewX1 - 14;
@@ -139,7 +142,8 @@ public final class GuideScreen extends Screen {
         graphics.fill(gx, top, gx + 8, bottom, 0xFF0A0C10);
         final int fillTop = bottom - (int) ((bottom - top - 2) * GuideMath.clamp(this.scene.gaugeFill(renderTime), 0.0D, 1.0D));
         graphics.fill(gx + 1, fillTop, gx + 7, bottom - 1, 0xFF35D07F);
-        graphics.drawString(this.font, Component.translatable(gauge.key()), gx - 40, top - 1, 0xFF9AA4B8, false);
+        graphics.fill(gx + 1, fillTop, gx + 7, fillTop + 2, 0xFFA8F5CE);
+        graphics.drawString(this.font, Component.translatable(this.scene.gaugeKey()), gx - 40, top - 1, 0xFF9AA4B8, false);
     }
 
     private void renderTimeline(final GuiGraphics graphics, final double renderTime) {

@@ -35,8 +35,9 @@ public final class GuideItem {
         return this.stack;
     }
 
+    /** Items stay where they landed for a while, then fade out. */
     public boolean visible(final double time) {
-        return time >= this.start && time < this.end;
+        return time >= this.start && time < this.end + 60.0D;
     }
 
     public Vec3 position(final double time) {
@@ -49,8 +50,8 @@ public final class GuideItem {
     }
 
     public float scale(final double time) {
-        final double age = time - this.start;
-        final double fade = Math.min(1.0D, Math.max(0.0D, age / 5.0D));
-        return (float) (this.scale * fade);
+        final double fadeIn = GuideMath.clamp((time - this.start) / 5.0D, 0.0D, 1.0D);
+        final double fadeOut = GuideMath.clamp((this.end + 60.0D - time) / 20.0D, 0.0D, 1.0D);
+        return (float) (this.scale * Math.min(fadeIn, fadeOut));
     }
 }

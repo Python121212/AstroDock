@@ -26,7 +26,7 @@ public final class GuideScene {
     private final List<GuideBlock> blocks = new ArrayList<>();
     private final List<GuideItem> items = new ArrayList<>();
     private final List<Caption> captions = new ArrayList<>();
-    private Gauge gauge;
+    private final List<Gauge> gauges = new ArrayList<>();
 
     public GuideScene(final String id, final ItemStack icon, final Vec3 target, final double duration) {
         this.id = id;
@@ -63,8 +63,12 @@ public final class GuideScene {
         return Collections.unmodifiableList(this.captions);
     }
 
-    public Gauge gauge() {
-        return this.gauge;
+    public boolean hasGauge() {
+        return !this.gauges.isEmpty();
+    }
+
+    public String gaugeKey() {
+        return "guide.astrodock.energy";
     }
 
     public String nameKey() {
@@ -90,8 +94,9 @@ public final class GuideScene {
         return this;
     }
 
+    /** Adds a charge segment; later segments continue where the previous one stopped. */
     public GuideScene gauge(final double start, final double end, final double from, final double to) {
-        this.gauge = new Gauge(start, end, from, to, "guide.astrodock.energy");
+        this.gauges.add(new Gauge(start, end, from, to, "guide.astrodock.energy"));
         return this;
     }
 
@@ -107,9 +112,14 @@ public final class GuideScene {
 
     /** Charge level 0..1 at the given time; zero for scenes without a gauge. */
     public double gaugeFill(final double time) {
-        if (this.gauge == null) {
-            return 0.0D;
+        double fill = 0.0D;
+        for (final Gauge gauge : this.gauges) {
+            if (time < gauge.start()) {
+                break;
+            }
+            fill = time >= gauge.end() ? gauge.to()
+                    : GuideMath.lerp(gauge.start(), gauge.end(), gauge.from(), gauge.to(), time);
         }
-        return GuideMath.lerp(this.gauge.start(), this.gauge.end(), this.gauge.from(), this.gauge.to(), time);
+        return fill;
     }
 }
