@@ -90,7 +90,7 @@ public class AstroDock {
     // Permanent magnet; attracts dropped iron items and can be physicalized like the other blocks.
     public static final DeferredBlock<MagnetBlock> MAGNET = BLOCKS.register(
             "magnet",
-            () -> new MagnetBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()));
+            () -> new MagnetBlock(BlockBehaviour.Properties.of().strength(3.0F)));
     public static final DeferredItem<BlockItem> MAGNET_ITEM =
             ITEMS.registerItem("magnet", properties -> new TooltipBlockItem(MAGNET.get(),
                     properties, "tooltip.astrodock.magnet"));
@@ -101,7 +101,7 @@ public class AstroDock {
     // Coil; collects charge from nearby magnets and gets stronger with connected coils.
     public static final DeferredBlock<CoilBlock> COIL = BLOCKS.register(
             "coil",
-            () -> new CoilBlock(BlockBehaviour.Properties.of().strength(3.0F).noOcclusion()));
+            () -> new CoilBlock(BlockBehaviour.Properties.of().strength(3.0F)));
     public static final DeferredItem<BlockItem> COIL_ITEM =
             ITEMS.registerItem("coil", properties -> new TooltipBlockItem(COIL.get(),
                     properties, "tooltip.astrodock.coil"));
