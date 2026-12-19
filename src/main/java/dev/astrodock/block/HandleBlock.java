@@ -34,8 +34,14 @@ public final class HandleBlock extends Block {
     /** Which of the two quarter-turn positions the crank arm is drawn in. */
     public static final IntegerProperty STEP = IntegerProperty.create("step", 0, 1);
 
-    /** One hand turn feeds one unit of electricity, the capacity of a single coil. */
+    /** One click feeds one unit of electricity, the capacity of a single coil. */
     private static final float UNITS_PER_TURN = 1.0F;
+    /** Clicks in one full rotation of the crank, each one a quarter turn. */
+    public static final int CLICKS_PER_ROTATION = 4;
+    /** Units pushed into the coils by one click; the goggles show this in the HUD. */
+    public static final float UNITS_PER_CLICK = UNITS_PER_TURN;
+    /** Units pushed into the coils by one full turn of the handle. */
+    public static final float UNITS_PER_ROTATION = UNITS_PER_TURN * CLICKS_PER_ROTATION;
 
     public HandleBlock(final Properties properties) {
         super(properties);

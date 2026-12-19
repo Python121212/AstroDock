@@ -42,9 +42,11 @@
   "guide.astrodock.handle.2": "1回転ごとに電気1単位がコイルへ入ります。",
   "guide.astrodock.handle.3": "蓄電量はコンパレーターか、コイルの右クリックで確認できます。",
   "item.astrodock.mechanical_goggles": "メカニカルメガネ",
-  "tooltip.astrodock.mechanical_goggles": "装着するとAstroDockのブロックを読み取ります。\nコイル・磁石・ハンドルに視線を合わせると\nホットバー上に状態が表示されます。",
-  "hud.astrodock.coil": "コイル %1$s巻 / 磁場 %2$s / 磁束 %3$s / 蓄電 %4$s/%5$s 単位",
+  "tooltip.astrodock.mechanical_goggles": "装着するとAstroDockのブロックを読み取ります。\nコイル・磁石・ハンドルに視線を合わせると\n状態・蓄電・発電量がホットバー上に表示されます。",
+  "hud.astrodock.coil": "コイル %1$s巻 ・ 磁場 %2$s ・ 磁束 %3$s",
   "hud.astrodock.magnet": "磁石 強さ %1$s",
   "hud.astrodock.handle": "ハンドル: 隣接コイル %1$s/%2$s 単位",
-  "hud.astrodock.handle_none": "ハンドル: 隣接コイルなし"
+  "hud.astrodock.handle_none": "ハンドル: 隣接コイルなし",
+  "hud.astrodock.coil_charge": "蓄電 %1$s/%2$s 単位 ・ 発電 %3$s FE/t（%4$s W）",
+  "hud.astrodock.handle_turn": "1クリック %1$s単位 ・ 1回転 %2$s単位（%3$s FE）"
 }

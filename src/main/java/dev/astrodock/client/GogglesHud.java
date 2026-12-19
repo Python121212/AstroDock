@@ -18,8 +18,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -29,6 +29,9 @@ import java.util.Locale;
 @EventBusSubscriber(modid = AstroDock.MODID, value = Dist.CLIENT)
 public final class GogglesHud {
     private static final int TEXT_COLOR = 0xFF9BE7FF;
+    private static final int LINE_HEIGHT = 11;
+    /** Ticks per second, used to turn FE/t into the watts shown to the player. */
+    private static final double TICKS_PER_SECOND = 20.0;
 
     private GogglesHud() {
     }
@@ -47,29 +50,34 @@ public final class GogglesHud {
             return;
         }
 
-        final Component line = describe(minecraft.level, blockHit.getBlockPos());
-        if (line == null) {
+        final List<Component> lines = describe(minecraft.level, blockHit.getBlockPos());
+        if (lines.isEmpty()) {
             return;
         }
 
         final GuiGraphics graphics = event.getGuiGraphics();
-        graphics.drawCenteredString(minecraft.font, line, graphics.guiWidth() / 2, graphics.guiHeight() - 72,
-                TEXT_COLOR);
+        int y = graphics.guiHeight() - 72 - (lines.size() - 1) * LINE_HEIGHT;
+        for (final Component line : lines) {
+            graphics.drawCenteredString(minecraft.font, line, graphics.guiWidth() / 2, y, TEXT_COLOR);
+            y += LINE_HEIGHT;
+        }
     }
 
-    @Nullable
-    private static Component describe(final Level level, final BlockPos pos) {
+    private static List<Component> describe(final Level level, final BlockPos pos) {
         final BlockEntity blockEntity = level.getBlockEntity(pos);
         if (blockEntity instanceof CoilBlockEntity coil) {
-            return Component.translatable("hud.astrodock.coil",
-                    coil.getTurns(),
-                    coil.getField(),
-                    String.format(Locale.ROOT, "%.2f", coil.getFlux()),
-                    String.format(Locale.ROOT, "%.1f", coil.getEnergyUnits()),
-                    coil.getCapacityUnits());
+            return List.of(
+                    Component.translatable("hud.astrodock.coil",
+                            coil.getTurns(), coil.getField(),
+                            String.format(Locale.ROOT, "%.2f", coil.getFlux())),
+                    Component.translatable("hud.astrodock.coil_charge",
+                            String.format(Locale.ROOT, "%.1f", coil.getEnergyUnits()),
+                            coil.getCapacityUnits(),
+                            String.format(Locale.ROOT, "%.1f", coil.getGenerationRate()),
+                            watts(coil.getGenerationRate())));
         }
         if (blockEntity instanceof MagnetBlockEntity magnet) {
-            return Component.translatable("hud.astrodock.magnet", magnet.getStrength());
+            return List.of(Component.translatable("hud.astrodock.magnet", magnet.getStrength()));
         }
         if (level.getBlockState(pos).getBlock() instanceof HandleBlock) {
             float stored = 0.0F;
@@ -83,11 +91,22 @@ public final class GogglesHud {
                 }
             }
             if (!coilFound) {
-                return Component.translatable("hud.astrodock.handle_none");
+                return List.of(Component.translatable("hud.astrodock.handle_none"));
             }
-            return Component.translatable("hud.astrodock.handle",
-                    String.format(Locale.ROOT, "%.1f", stored), capacity);
+            return List.of(
+                    Component.translatable("hud.astrodock.handle",
+                            String.format(Locale.ROOT, "%.1f", stored), capacity),
+                    Component.translatable("hud.astrodock.handle_turn",
+                            String.format(Locale.ROOT, "%.0f", HandleBlock.UNITS_PER_CLICK),
+                            String.format(Locale.ROOT, "%.0f", HandleBlock.UNITS_PER_ROTATION),
+                            String.format(Locale.ROOT, "%.0f",
+                                    HandleBlock.UNITS_PER_ROTATION * CoilBlockEntity.CHARGE_PER_UNIT)));
         }
-        return null;
+        return List.of();
+    }
+
+    /** FE per tick expressed as watts, which is simply FE per second. */
+    private static String watts(final double ratePerTick) {
+        return String.format(Locale.ROOT, "%,.0f", ratePerTick * TICKS_PER_SECOND);
     }
 }
