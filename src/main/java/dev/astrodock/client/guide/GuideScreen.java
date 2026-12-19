@@ -20,8 +20,8 @@ public final class GuideScreen extends Screen {
     private double time;
     private boolean paused;
     private float yaw = 28.0F;
-    private float pitch = 30.0F;
-    private float zoom = 1.0F;
+    private float pitch = 33.0F;
+    private float zoom = 1.05F;
     private double orbit;
 
     private boolean dragging;
