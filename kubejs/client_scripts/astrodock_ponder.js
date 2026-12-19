@@ -1,10 +1,17 @@
 // AstroDock + Ponder for KubeJS
 //
+// 必要なMOD: KubeJS と Ponder for KubeJS のみ（Create は不要）
+//   - Ponder for KubeJS は 1.21.1 では Ponder ライブラリを内包しているため、Create なしで動作します
+//   - 動作確認対象: ponderjs 1.21.1-2.4.0+neoforge
+//
 // 導入方法:
-//   1. mods に KubeJS / Create / Ponder for KubeJS を入れる
+//   1. mods に KubeJS と Ponder for KubeJS を入れる
 //   2. このファイルを <インスタンス>/kubejs/client_scripts/ にコピーする
 //   3. ゲーム内で /kubejs reload client_scripts を実行する
 //   4. インベントリで対象ブロックにカーソルを合わせ、W 長押しで Ponder を開く
+//
+// このスクリプトは Create 固有のAPI（PonderPalette / Facing / Direction など）を
+// 使っていないため、KubeJS + Ponder for KubeJS だけで読み込めます。
 //
 // AstroDock のブロックは Sable のサブレベルを使うため、Ponder のシーン内では
 // 実際の物理・回転は動きません。ここではブロックの置き換えとテキストで
