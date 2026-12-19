@@ -24,5 +24,7 @@ public class TooltipBlockItem extends BlockItem {
         for (final String key : this.tooltipKeys) {
             tooltipComponents.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
         }
+        tooltipComponents.add(Component.translatable("tooltip.astrodock.guide_hint")
+                .withStyle(ChatFormatting.DARK_GRAY));
     }
 }
