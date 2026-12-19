@@ -52,6 +52,48 @@ public final class MagnetBlockEntity extends BlockEntity implements BlockEntityS
         super(AstroDock.MAGNET_BLOCK_ENTITY.get(), pos, state);
     }
 
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
+        if (level instanceof ServerLevel) {
+            MagnetRegistry.add(this);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        MagnetRegistry.remove(this);
+        super.setRemoved();
+    }
+
+    /** Centre of the magnet in world space, also correct while it sits on a moving sub-level. */
+    public Vector3d worldCenter() {
+        Vector3d center = new Vector3d(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
+                worldPosition.getZ() + 0.5);
+        SubLevel body = containingBody();
+        if (body != null) {
+            body.logicalPose().transformPosition(center);
+        }
+        return center;
+    }
+
+    /** Direction the north pole points at, in world space. */
+    public Vector3d worldAxis() {
+        Direction facing = getBlockState().getValue(MagnetBlock.FACING);
+        Vector3d axis = new Vector3d(facing.getStepX(), facing.getStepY(), facing.getStepZ());
+        SubLevel body = containingBody();
+        if (body != null) {
+            body.logicalPose().orientation().transform(axis);
+            axis.normalize();
+        }
+        return axis;
+    }
+
+    private SubLevel containingBody() {
+        Level currentLevel = getLevel();
+        return currentLevel == null ? null : Sable.HELPER.getContaining(currentLevel, worldPosition);
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, MagnetBlockEntity magnet) {
         if (level instanceof ServerLevel serverLevel) {
             magnet.tickServer(serverLevel);
@@ -73,19 +115,8 @@ public final class MagnetBlockEntity extends BlockEntity implements BlockEntityS
         int magnetStrength = refreshStrength(level);
         double range = BASE_RANGE + RANGE_PER_EXTRA_BLOCK * (magnetStrength - 1);
 
-        Direction facing = getBlockState().getValue(MagnetBlock.FACING);
-        SubLevel containing = Sable.HELPER.getContaining(level, worldPosition);
-        ServerSubLevel body = containing instanceof ServerSubLevel serverSubLevel ? serverSubLevel : null;
-
-        Vector3d center = new Vector3d(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5,
-                worldPosition.getZ() + 0.5);
-        Vector3d axis = new Vector3d(facing.getStepX(), facing.getStepY(), facing.getStepZ());
-        if (body != null) {
-            // The block position is a plot coordinate, so lift everything into world space.
-            body.logicalPose().transformPosition(center);
-            body.logicalPose().orientation().transform(axis);
-            axis.normalize();
-        }
+        Vector3d center = worldCenter();
+        Vector3d axis = worldAxis();
 
         AABB area = new AABB(center.x - range, center.y - range, center.z - range,
                 center.x + range, center.y + range, center.z + range);

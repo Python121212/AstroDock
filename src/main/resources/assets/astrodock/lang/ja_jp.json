@@ -4,5 +4,5 @@
   "block.astrodock.magnet": "磁石",
   "itemGroup.astrodock": "AstroDock",
   "block.astrodock.coil": "コイル",
-  "message.astrodock.coil_status": "コイル: %1$s 巻 / 磁場 %2$s / 蓄電 %3$s/%4$s"
+  "message.astrodock.coil_status": "コイル: %1$s 巻 / 磁場 %2$s / 磁束 %3$s / 蓄電 %4$s/%5$s"
 }

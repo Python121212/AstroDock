@@ -74,9 +74,27 @@ public final class CoilBlock extends BaseEntityBlock {
                                               BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof CoilBlockEntity coil) {
             player.displayClientMessage(Component.translatable("message.astrodock.coil_status",
-                    coil.getTurns(), coil.getField(), Math.round(coil.getEnergy()), Math.round(coil.capacity())), true);
+                    coil.getTurns(), coil.getField(), String.format(java.util.Locale.ROOT, "%.2f", coil.getFlux()),
+                    Math.round(coil.getEnergy()), Math.round(coil.capacity())), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** A comparator reads how full the coil is, which makes the generator visible without extra blocks. */
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof CoilBlockEntity coil) {
+            float capacity = coil.capacity();
+            if (capacity > 0.0F) {
+                return Math.round(15.0F * Math.min(1.0F, coil.getEnergy() / capacity));
+            }
+        }
+        return 0;
     }
 
     @Override
