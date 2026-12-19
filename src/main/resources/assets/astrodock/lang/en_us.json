@@ -31,16 +31,6 @@
   "guide.astrodock.coil.1": "Lay the coils out in a ring and put the magnet in the middle, with a gap around it.",
   "guide.astrodock.coil.2": "Spinning the magnet in the middle changes the flux and generates charge.",
   "guide.astrodock.coil.3": "A comparator reads the charge from 0 to 15; connected coils add turns.",
-  "tooltip.astrodock.guide_hint": "W: open the guide (in the world: sneak + right-click)",
-  "message.astrodock.guide_none": "No AstroDock block to explain: look at one of its blocks or hold one of its items.",
-  "block.astrodock.electric_motor": "Electric Motor",
-  "tooltip.astrodock.electric_motor": "Spends the charge stored in touching coils\nto rotate the block on its face.\nOne rotation costs one unit of electricity.\nRight-click to start and stop it.",
-  "message.astrodock.motor_status": "Motor: %1$s / %2$s units nearby",
-  "message.astrodock.motor_idle": "stopped",
-  "message.astrodock.motor_running": "running",
-  "message.astrodock.motor_unpowered": "no electricity",
-  "guide.astrodock.scene.electric_motor": "Electric Motor",
-  "guide.astrodock.electric_motor.1": "Place the motor so its face touches the block you want to turn.",
-  "guide.astrodock.electric_motor.2": "Put coils next to it: the motor spends their charge to spin.",
-  "guide.astrodock.electric_motor.3": "One rotation costs one unit, so a bigger coil group runs longer."
+  "tooltip.astrodock.guide_hint": "W: open the guide (or /astrodock guide)",
+  "message.astrodock.guide_none": "No AstroDock block to explain: look at one of its blocks or hold one of its items."
 }
