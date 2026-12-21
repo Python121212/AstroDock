@@ -74,6 +74,11 @@ public class AstroDock {
         // Punch / hold-break packets for physicalized blocks
         modEventBus.addListener(SubLevelHitPackets::register);
 
+        // Server-side: stop vanilla from instantly breaking physicalized
+        // blocks in creative (the packet still reaches the server even
+        // when the client cancels the click)
+        NeoForge.EVENT_BUS.addListener(SubLevelHitPackets::onLeftClickBlock);
+
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so items get registered
