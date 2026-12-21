@@ -30,6 +30,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -93,6 +94,32 @@ public final class SubLevelHitPackets {
                 (payload, context) -> context.enqueueWork(() -> handlePunch(payload, context)));
         registrar.playToServer(BreakPayload.TYPE, BreakPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> handleBreak(payload, context)));
+    }
+
+    /**
+     * Server-side guard: vanilla block breaking must never apply to blocks
+     * inside a sub-level plot. The client cancels left-clicks too, but in
+     * creative the start-destroy packet still reaches the server, and
+     * without this the server would instantly destroy the block on a
+     * single tap. Our punch / hold-to-break packets are the only way a
+     * physicalized block is hit or broken.
+     */
+    public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        if (event.getEntity().isSpectator()) {
+            return;
+        }
+        BlockPos pos = event.getPos();
+        if (Sable.HELPER.getContaining(event.getLevel(), pos) == null) {
+            return;
+        }
+        BlockState state = event.getLevel().getBlockState(pos);
+        if (state.isAir() || state.getDestroySpeed(event.getLevel(), pos) < 0.0F) {
+            return;
+        }
+        event.setCanceled(true);
     }
 
     private static void handlePunch(PunchPayload payload, IPayloadContext context) {
