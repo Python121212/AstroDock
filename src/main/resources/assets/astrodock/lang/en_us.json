@@ -1,0 +1,13 @@
+{
+  "itemGroup.astrodock": "AstroDock Tab",
+  "block.astrodock.astrodock_block": "AstroDock Block",
+  "item.astrodock.astrodock_item": "AstroDock Item",
+
+  "astrodock.configuration.title": "AstroDock Configs",
+  "astrodock.configuration.section.astrodock.common.toml": "AstroDock Configs",
+  "astrodock.configuration.section.astrodock.common.toml.title": "AstroDock Configs",
+  "astrodock.configuration.items": "Item List",
+  "astrodock.configuration.logDirtBlock": "Log Dirt Block",
+  "astrodock.configuration.magicNumberIntroduction": "Magic Number Text",
+  "astrodock.configuration.magicNumber": "Magic Number"
+}
