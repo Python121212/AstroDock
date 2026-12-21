@@ -6,15 +6,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+
+import com.python121212.astrodock.AstroDock;
 
 public class PhysicsAssemblerBlockEntity extends BlockEntity {
     private UUID subLevelId;
     private BlockPos plotAnchor;
 
-    public PhysicsAssemblerBlockEntity(BlockEntityType<PhysicsAssemblerBlockEntity> type, BlockPos pos, BlockState state) {
-        super(type, pos, state);
+    public PhysicsAssemblerBlockEntity(BlockPos pos, BlockState state) {
+        super(AstroDock.PHYSICS_ASSEMBLER_TYPE.get(), pos, state);
     }
 
     public UUID getSubLevelId() {

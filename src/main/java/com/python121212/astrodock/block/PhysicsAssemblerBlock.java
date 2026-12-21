@@ -76,7 +76,7 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new PhysicsAssemblerBlockEntity(AstroDock.PHYSICS_ASSEMBLER_TYPE.get(), pos, state);
+        return new PhysicsAssemblerBlockEntity(pos, state);
     }
 
     @Override
