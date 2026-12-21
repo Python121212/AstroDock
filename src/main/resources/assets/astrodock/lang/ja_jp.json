@@ -3,7 +3,7 @@
   "block.astrodock.physics_assembler": "フィジクス・アセンブラー（物理組み立て機）",
   "astrodock.message.physics_assembler.assembled": "1個のブロックを物理サブレベルにしました",
   "astrodock.message.physics_assembler.disassembled": "1個のブロックをワールドに戻しました",
-  "astrodock.message.physics_assembler.no_target": "まずフィジクス・アセンブラーの吸盤側に1個ブロックを置いてください",
+  "astrodock.message.physics_assembler.no_target": "まずフィジクス・アセンブラーの真下（吸盤側）に1個ブロックを置いてください",
   "astrodock.message.physics_assembler.no_blocks": "組み立てるブロックがありません",
   "astrodock.message.physics_assembler.failed": "物理組み立てに失敗しました",
   "astrodock.message.physics_assembler.no_sub_level": "このアセンブラーにリンクされたサブレベルはありません",
