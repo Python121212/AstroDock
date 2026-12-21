@@ -91,3 +91,11 @@ AstroDock mod for Minecraft 1.21.1 (NeoForge).
 # stop your mod loading on the server for example.
 #[features.${mod_id}]
 #openGLVersion="[3.2,)"
+
+[[dependencies.${mod_id}]]
+    modId="sable"
+    type="required"
+    versionRange="[2.0.6,3.0)"
+    ordering="NONE"
+    side="BOTH"
+    reason="AstroDock Physics Assembler uses Sable sub-levels for physics."

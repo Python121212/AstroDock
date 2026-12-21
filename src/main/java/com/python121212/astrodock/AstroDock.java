@@ -16,6 +16,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import com.python121212.astrodock.block.PhysicsAssemblerBlock;
+import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -44,11 +48,19 @@ public class AstroDock {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
     // Create a Deferred Register to hold CreativeModeTabs which will all be registered under the "astrodock" namespace
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
 
     // Creates a new Block with the id "astrodock:astrodock_block", combining the namespace and path
     public static final DeferredBlock<Block> ASTRODOCK_BLOCK = BLOCKS.registerSimpleBlock("astrodock_block", BlockBehaviour.Properties.of().mapColor(MapColor.STONE));
     // Creates a new BlockItem with the id "astrodock:astrodock_block", combining the namespace and path
     public static final DeferredItem<BlockItem> ASTRODOCK_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("astrodock_block", ASTRODOCK_BLOCK);
+
+    // Physics Assembler: right-click to assemble the connected blocks in front into a Sable sub-level, right-click again to disassemble
+    public static final DeferredBlock<PhysicsAssemblerBlock> PHYSICS_ASSEMBLER = BLOCKS.registerBlock("physics_assembler",
+            properties -> new PhysicsAssemblerBlock(properties.mapColor(MapColor.METAL).strength(2.0F, 4.0F).sound(SoundType.METAL)));
+    public static final DeferredItem<BlockItem> PHYSICS_ASSEMBLER_ITEM = ITEMS.registerSimpleBlockItem("physics_assembler", PHYSICS_ASSEMBLER);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_TYPE = BLOCK_ENTITY_TYPES.register("physics_assembler",
+            () -> BlockEntityType.Builder.of(PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
 
     // Creates a new food item with the id "astrodock:astrodock_item", nutrition 1 and saturation 2
     public static final DeferredItem<Item> ASTRODOCK_ITEM = ITEMS.registerSimpleItem("astrodock_item", new Item.Properties().food(new FoodProperties.Builder()
@@ -58,9 +70,11 @@ public class AstroDock {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_MODE_TABS.register("astrodock_tab", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.astrodock")) //The language key for the title of your CreativeModeTab
             .withTabsBefore(CreativeModeTabs.COMBAT)
-            .icon(() -> ASTRODOCK_ITEM.get().getDefaultInstance())
+            .icon(() -> PHYSICS_ASSEMBLER_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
-                output.accept(ASTRODOCK_ITEM.get());// Add the AstroDock item to the tab. For your own tabs, this method is preferred over the event
+                output.accept(PHYSICS_ASSEMBLER_ITEM.get());
+                output.accept(ASTRODOCK_BLOCK_ITEM.get());
+                output.accept(ASTRODOCK_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
@@ -75,6 +89,7 @@ public class AstroDock {
         ITEMS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
+        BLOCK_ENTITY_TYPES.register(modEventBus);
 
         // Register ourselves for server and other game events we are interested in.
         // Note that this is necessary if and only if we want *this* class (AstroDock) to respond directly to events.

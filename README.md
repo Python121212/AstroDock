@@ -11,9 +11,19 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 ## 使い方（プレイヤー向け）
 
 1. [Releases](https://github.com/Python121212/AstroDock/releases) から最新の jar をダウンロードします。
-2. Minecraft 1.21.1 + NeoForge 21.1 系をインストールします。
+2. Minecraft 1.21.1 + NeoForge 21.1 系と、**Sable**（NeoForge 1.21.1 向け、`[2.0.6,3.0)`）をインストールします。AstroDock は物理化に **Sable が必須** です。
 3. ダウンロードした jar を `.minecraft/mods` フォルダに入れます。
 4. ゲームを起動すると、モッド一覧に「AstroDock」が表示されます。
+
+## フィジクス・アセンブラー（Physics Assembler）
+
+クリエイティブタブ **「AstroDock」専用タブ** に入っているブロックです。
+
+1. 組み立てたいブロック群の**前に**、フィジクス・アセンブラーを設置します（ブロックの前方向が対象になります）。
+2. アセンブラーを右クリックすると、レバーが上がって、前面のブロックからつながっているブロック群が **Sable のサブレベル（物理オブジェクト）** になります。サブレベルは重力で落ちたり、押されたりします。
+3. もう一度右クリックすると、サブレベルをワールドに戻します（速く動きすぎているときは止まってから試してください）。
+
+> 対象ブロックから地面などに触れているブロックもつながって一緒に物理化されます。テストするときは、地面から離して組み立てると分かりやすいです。
 
 ## 開発者向け
 
@@ -34,7 +44,9 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 ### 構成
 
 - `src/main/java/com/python121212/astrodock/` — モッド本体の Java コード
-  - `AstroDock.java` — メインクラス（`@Mod("astrodock")`）
+  - `AstroDock.java` — メインクラス（`@Mod("astrodock")`）・各ブロック/アイテム/タブの登録
+  - `block/PhysicsAssemblerBlock.java` — フィジクス・アセンブラー本体（Sable で組み立て/分解）
+  - `block/entity/PhysicsAssemblerBlockEntity.java` — 組み立てたサブレベルの記録
   - `AstroDockClient.java` — クライアント専用クラス
   - `Config.java` — 設定
 - `src/main/templates/META-INF/neoforge.mods.toml` — モッド情報（ビルド時に生成・展開されます）
