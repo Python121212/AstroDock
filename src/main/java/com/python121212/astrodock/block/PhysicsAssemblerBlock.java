@@ -8,6 +8,7 @@ import org.joml.Vector3d;
 import com.python121212.astrodock.AstroDock;
 import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
 
+import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -50,10 +51,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * A machine with a suction cup. It can be placed against any face of a block;
- * the single block stuck to its suction face (in the FACING direction, which
- * may be down, up, or any horizontal direction) is turned into a physics
- * sub-level (via Sable) when right-clicked, and put back into the world
- * on the next right-click.
+ * right-clicking turns the single block stuck to its suction face (in the
+ * FACING direction, which may be down, up, or any horizontal direction)
+ * <b>together with the assembler itself</b> into a physics sub-level (via
+ * Sable), and right-clicking the (now physicalized) assembler again puts
+ * both back into the world. Physicalized blocks can be punched to move them
+ * and broken by holding left-click (see the client hit events).
  */
 public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     public static final EnumProperty<net.minecraft.core.Direction> FACING = BlockStateProperties.FACING;
@@ -180,25 +183,32 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             return;
         }
 
+        // The assembler itself is physicalized together with the target block.
+        List<BlockPos> blocks = List.of(target, pos.immutable());
         BoundingBox3i bounds = new BoundingBox3i(
-                target.getX(), target.getY(), target.getZ(),
-                target.getX() + 1, target.getY() + 1, target.getZ() + 1);
-        bounds.set(
-                bounds.minX - 1,
-                bounds.minY - 1,
-                bounds.minZ - 1,
-                bounds.maxX + 1,
-                bounds.maxY + 1,
-                bounds.maxZ + 1);
+                Math.min(pos.getX(), target.getX()) - 1,
+                Math.min(pos.getY(), target.getY()) - 1,
+                Math.min(pos.getZ(), target.getZ()) - 1,
+                Math.max(pos.getX(), target.getX()) + 2,
+                Math.max(pos.getY(), target.getY()) + 2,
+                Math.max(pos.getZ(), target.getZ()) + 2);
 
-        ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, target, List.of(target), bounds);
+        ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, target, blocks, bounds);
         if (subLevel == null || subLevel.getMassTracker().isInvalid()) {
             this.message(player, "astrodock.message.physics_assembler.failed");
             return;
         }
 
-        assembler.setSubLevel(subLevel.getUniqueId(), subLevel.getPlot().getCenterBlock());
-        level.setBlock(pos, state.setValue(POWERED, true), Block.UPDATE_ALL);
+        // The anchor was the target block, so the assembler now sits in the
+        // plot at the plot anchor plus the same offset it had in the world.
+        // Its block entity also moved into the plot; store the link there
+        // and switch the lever on inside the plot.
+        BlockPos plotAnchor = subLevel.getPlot().getCenterBlock();
+        BlockPos plotAssemblerPos = plotAnchor.offset(pos.subtract(target));
+        if (level.getBlockEntity(plotAssemblerPos) instanceof PhysicsAssemblerBlockEntity plotAssembler) {
+            plotAssembler.setSubLevel(subLevel.getUniqueId(), plotAnchor);
+        }
+        level.setBlock(plotAssemblerPos, state.setValue(POWERED, true), Block.UPDATE_ALL);
         level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
         this.message(player, "astrodock.message.physics_assembler.assembled", 1);
     }
@@ -262,6 +272,14 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         SubLevelAssemblyHelper.AssemblyTransform transform =
                 new SubLevelAssemblyHelper.AssemblyTransform(plotAnchor, goal, 0, Rotation.NONE, level);
 
+        // The assembler was physicalized together with the block, so after the
+        // move it reappears in the world at the goal plus its offset inside
+        // the plot. (Assemblers linked from the world, from older saves,
+        // never left the clicked position.)
+        BlockPos assemblerWorldPos = Sable.HELPER.getContaining(level, pos) == serverSubLevel
+                ? goal.offset(pos.subtract(plotAnchor))
+                : pos;
+
         SubLevelAssemblyHelper.moveBlocks(level, transform, blocks);
         SubLevelAssemblyHelper.moveTrackingPoints(level, plot.getBoundingBox(), null, transform);
         try {
@@ -271,8 +289,14 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         }
 
         assembler.clearSubLevel();
-        level.setBlock(pos, state.setValue(POWERED, false), Block.UPDATE_ALL);
-        level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
+        BlockState worldAssemblerState = level.getBlockState(assemblerWorldPos);
+        if (worldAssemblerState.is(AstroDock.PHYSICS_ASSEMBLER.get())) {
+            if (level.getBlockEntity(assemblerWorldPos) instanceof PhysicsAssemblerBlockEntity worldAssembler) {
+                worldAssembler.clearSubLevel();
+            }
+            level.setBlock(assemblerWorldPos, worldAssemblerState.setValue(POWERED, false), Block.UPDATE_ALL);
+        }
+        level.playSound(null, assemblerWorldPos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
         this.message(player, "astrodock.message.physics_assembler.disassembled", blocks.size());
     }
 

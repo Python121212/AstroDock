@@ -1,5 +1,7 @@
 package com.python121212.astrodock;
 
+import com.python121212.astrodock.client.PhysicsHitClientEvents;
+
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -9,6 +11,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.common.NeoForge;
 
 // This class will not load on dedicated servers. Accessing client side code from here is safe.
 @Mod(value = AstroDock.MODID, dist = Dist.CLIENT)
@@ -20,6 +23,10 @@ public class AstroDockClient {
         // The config screen is accessed by going to the Mods screen > clicking on your mod > clicking on config.
         // Do not forget to add translations for your config options to the en_us.json file.
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+
+        // Punching / hold-to-break handling for physicalized blocks
+        NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onLeftClickBlock);
+        NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onClientTick);
     }
 
     @SubscribeEvent
