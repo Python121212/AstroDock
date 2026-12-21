@@ -49,9 +49,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A machine with a suction face. The single block placed right at its suction
- * face (in the FACING direction) is turned into a physics sub-level (via Sable)
- * when right-clicked, and put back into the world on the next right-click.
+ * A machine with a suction cup on its underside. The single block placed
+ * directly below it (stuck to the suction face) is turned into a physics
+ * sub-level (via Sable) when right-clicked, and put back into the world
+ * on the next right-click.
  */
 public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     public static final EnumProperty<net.minecraft.core.Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -165,8 +166,8 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     }
 
     private void assemble(ServerLevel level, BlockState state, BlockPos pos, Player player, PhysicsAssemblerBlockEntity assembler) {
-        // Only the one block sitting at the suction face (directly in front) is physicalized.
-        BlockPos target = pos.relative(state.getValue(FACING)).immutable();
+        // Only the one block stuck to the suction cup on the underside (directly below) is physicalized.
+        BlockPos target = pos.below().immutable();
         var targetState = level.getBlockState(target);
         if (targetState.isAir() || targetState.is(AstroDock.PHYSICS_ASSEMBLER.get()) || targetState.is(Blocks.BEDROCK)) {
             this.message(player, "astrodock.message.physics_assembler.no_target");
