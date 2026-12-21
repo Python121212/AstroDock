@@ -49,13 +49,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A machine with a suction cup on its underside. The single block placed
- * directly below it (stuck to the suction face) is turned into a physics
+ * A machine with a suction cup. It can be placed against any face of a block;
+ * the single block stuck to its suction face (in the FACING direction, which
+ * may be down, up, or any horizontal direction) is turned into a physics
  * sub-level (via Sable) when right-clicked, and put back into the world
  * on the next right-click.
  */
 public class PhysicsAssemblerBlock extends Block implements EntityBlock {
-    public static final EnumProperty<net.minecraft.core.Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final EnumProperty<net.minecraft.core.Direction> FACING = BlockStateProperties.FACING;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
     private static final double MAX_DISASSEMBLY_VELOCITY_SQUARED = 25.0; // 5 m/s
@@ -63,7 +64,7 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     public PhysicsAssemblerBlock(Properties properties) {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any()
-                .setValue(FACING, net.minecraft.core.Direction.NORTH)
+                .setValue(FACING, net.minecraft.core.Direction.DOWN)
                 .setValue(POWERED, false));
     }
 
@@ -73,8 +74,10 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     }
 
 
-    // Collision boxes matching the model: low base plate, two side chassis rails,
-    // the cross piece and the centre joint (the lever/knob above are non-colliding).
+    // Collision boxes matching the model in its placed orientation: low base plate, two side
+    // chassis rails, the cross piece and the centre joint (the lever/knob are non-colliding).
+    // FACING is the suction direction; the model is built with suction facing down, so the
+    // boxes are rotated in 3D to match each of the six facings.
     private static final double[][] SHAPE_BOXES = {
             {0, 0, 0, 16, 4, 16},
             {11, 4, 2, 14, 13, 14},
@@ -82,44 +85,46 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             {5, 4, 2, 11, 6, 14},
             {5, 6, 5, 11, 10, 11},
     };
+    private static final VoxelShape SHAPE_DOWN = makeShape(Direction.DOWN);
+    private static final VoxelShape SHAPE_UP = makeShape(Direction.UP);
     private static final VoxelShape SHAPE_NORTH = makeShape(Direction.NORTH);
-    private static final VoxelShape SHAPE_EAST = makeShape(Direction.EAST);
     private static final VoxelShape SHAPE_SOUTH = makeShape(Direction.SOUTH);
+    private static final VoxelShape SHAPE_EAST = makeShape(Direction.EAST);
     private static final VoxelShape SHAPE_WEST = makeShape(Direction.WEST);
 
     private static VoxelShape makeShape(Direction facing) {
         VoxelShape shape = Shapes.empty();
         for (double[] b : SHAPE_BOXES) {
-            double[] a = rotateXZ(b[0], b[2], facing);
-            double[] c = rotateXZ(b[3], b[5], facing);
-            double minX = Math.min(a[0], c[0]);
-            double maxX = Math.max(a[0], c[0]);
-            double minZ = Math.min(a[1], c[1]);
-            double maxZ = Math.max(a[1], c[1]);
+            double[] a = transformPoint(b[0], b[1], b[2], facing);
+            double[] c = transformPoint(b[3], b[4], b[5], facing);
             shape = Shapes.or(shape, Shapes.box(
-                    minX / 16.0, b[1] / 16.0, minZ / 16.0,
-                    maxX / 16.0, b[4] / 16.0, maxZ / 16.0));
+                    Math.min(a[0], c[0]) / 16.0, Math.min(a[1], c[1]) / 16.0, Math.min(a[2], c[2]) / 16.0,
+                    Math.max(a[0], c[0]) / 16.0, Math.max(a[1], c[1]) / 16.0, Math.max(a[2], c[2]) / 16.0));
         }
         return shape;
     }
 
-    private static double[] rotateXZ(double x, double z, Direction facing) {
+    // Rotates a model-space point (0..16 cube) so the model's down (suction) side points along FACING.
+    private static double[] transformPoint(double x, double y, double z, Direction facing) {
         return switch (facing) {
-            case NORTH -> new double[] {x, z};
-            case EAST -> new double[] {16.0 - z, x};
-            case SOUTH -> new double[] {16.0 - x, 16.0 - z};
-            case WEST -> new double[] {z, 16.0 - x};
-            default -> new double[] {x, z};
+            case DOWN -> new double[] {x, y, z};
+            case UP -> new double[] {x, 16.0 - y, 16.0 - z};
+            case SOUTH -> new double[] {x, z, 16.0 - y};
+            case NORTH -> new double[] {x, 16.0 - z, y};
+            case WEST -> new double[] {y, z, x};
+            case EAST -> new double[] {16.0 - y, z, 16.0 - x};
         };
     }
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (state.getValue(FACING)) {
-            case EAST -> SHAPE_EAST;
+            case UP -> SHAPE_UP;
+            case NORTH -> SHAPE_NORTH;
             case SOUTH -> SHAPE_SOUTH;
+            case EAST -> SHAPE_EAST;
             case WEST -> SHAPE_WEST;
-            default -> SHAPE_NORTH;
+            default -> SHAPE_DOWN;
         };
     }
 
@@ -130,8 +135,9 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
+        // Suction face points toward the block that was clicked (any of the six directions).
         return this.defaultBlockState()
-                .setValue(FACING, context.getHorizontalDirection())
+                .setValue(FACING, context.getClickedFace().getOpposite())
                 .setValue(POWERED, false);
     }
 
@@ -166,8 +172,8 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     }
 
     private void assemble(ServerLevel level, BlockState state, BlockPos pos, Player player, PhysicsAssemblerBlockEntity assembler) {
-        // Only the one block stuck to the suction cup on the underside (directly below) is physicalized.
-        BlockPos target = pos.below().immutable();
+        // Only the one block stuck to the suction cup (in the FACING direction) is physicalized.
+        BlockPos target = pos.relative(state.getValue(FACING)).immutable();
         var targetState = level.getBlockState(target);
         if (targetState.isAir() || targetState.is(AstroDock.PHYSICS_ASSEMBLER.get()) || targetState.is(Blocks.BEDROCK)) {
             this.message(player, "astrodock.message.physics_assembler.no_target");
