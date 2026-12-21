@@ -89,6 +89,26 @@
   - GitHub Actions でビルドし、jar を GitHub Release に設置する
   - コードを変更したときは push して更新し、jar は必ず Release に置く運用にした
 
+## 8. Physics Assembler の作成（Sable 使用）
+
+- ユーザーの発言: 「sableって知ってる？」「そうそれを使用して物理化modを作る」
+  「create aeronauticsって知ってる？」「physics assemblerを作る」
+  YouTube動画「【MOD紹介】Create Aeronauticsの初心者向け解説」を確認した
+  「まずはphysics assemblerを作るまず　テクスチャも　専用のタブも」
+- エージェントがやったこと:
+  - Sable の API（`SubLevelAssemblyHelper.assembleBlocks` / `gatherConnectedBlocks`）を調べた
+  - Sable を必須依存に追加（Maven: maven.ryanhcode.dev、バージョン 2.0.6）
+  - `PhysicsAssemblerBlock` を作成した
+    - 前面のブロックからつながるブロック群を右クリックでサブレベル化し、もう一度右クリックで戻す
+  - `PhysicsAssemblerBlockEntity` を作成し、作ったサブレベルの UUID を保存するようにした
+  - テクスチャを作成した（レバー下＝OFF、レバー上＝ON の2種類、`physics_assembler.png` / `physics_assembler_on.png`）
+  - ブロックモデル・アイテムモデル・ブロックステートを作成した
+  - 専用クリエイティブタブ「AstroDock」を整備した（アイコンと中身に Physics Assembler を追加）
+  - 既存の `astrodock_block` / `astrodock_item` にもテクスチャとモデルを作成した
+  - レシピ（銅・鉄・レバー・レッドストーン）を追加した
+  - 日本語・英語の言語ファイルにメッセージなどを追加した
+  - mod バージョンを 0.2.0 に上げた
+
 ---
 
 ## まとめ
@@ -105,3 +125,6 @@
   6. 「復元して」
   7. 「まずは1.21.1 neo forge　読み込み用のjarを作成して　github clとactionを使用」
      「あと必ずコードを書き直したりしたらmainiPush更新　jarは必ずリリースに設置」
+  8. 「sableって知ってる？」「そうそれを使用して物理化modを作る」
+     「create aeronauticsって知ってる？」「physics assemblerを作る」
+     「まずはphysics assemblerを作るまず　テクスチャも　専用のタブも」

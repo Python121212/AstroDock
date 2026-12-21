@@ -1,13 +1,22 @@
 {
-  "itemGroup.astrodock": "AstroDock Tab",
+  "itemGroup.astrodock": "AstroDock",
   "block.astrodock.astrodock_block": "AstroDock Block",
   "item.astrodock.astrodock_item": "AstroDock Item",
-
   "astrodock.configuration.title": "AstroDock Configs",
   "astrodock.configuration.section.astrodock.common.toml": "AstroDock Configs",
   "astrodock.configuration.section.astrodock.common.toml.title": "AstroDock Configs",
   "astrodock.configuration.items": "Item List",
   "astrodock.configuration.logDirtBlock": "Log Dirt Block",
   "astrodock.configuration.magicNumberIntroduction": "Magic Number Text",
-  "astrodock.configuration.magicNumber": "Magic Number"
+  "astrodock.configuration.magicNumber": "Magic Number",
+  "block.astrodock.physics_assembler": "Physics Assembler",
+  "astrodock.message.physics_assembler.assembled": "Assembled %s blocks into a physics sub-level",
+  "astrodock.message.physics_assembler.disassembled": "Disassembled %s blocks back into the world",
+  "astrodock.message.physics_assembler.no_target": "No block in front of the Physics Assembler to assemble",
+  "astrodock.message.physics_assembler.no_blocks": "No blocks to assemble",
+  "astrodock.message.physics_assembler.too_many_blocks": "Too many blocks to assemble (max %s)",
+  "astrodock.message.physics_assembler.failed": "Physics assembly failed",
+  "astrodock.message.physics_assembler.no_sub_level": "No sub-level is linked to this assembler",
+  "astrodock.message.physics_assembler.sub_level_not_found": "Linked sub-level was not found",
+  "astrodock.message.physics_assembler.too_fast": "Too fast to disassemble - let it come to rest first"
 }
