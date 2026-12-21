@@ -44,15 +44,14 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A lever machine that turns the connected blocks in front of it into a
- * physics sub-level (via Sable), and can put them back into the world.
- * Right-click with the lever up to assemble, right-click again to disassemble.
+ * A machine with a suction face. The single block placed right at its suction
+ * face (in the FACING direction) is turned into a physics sub-level (via Sable)
+ * when right-clicked, and put back into the world on the next right-click.
  */
 public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     public static final EnumProperty<net.minecraft.core.Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
-    private static final int MAX_BLOCKS_TO_ASSEMBLE = 10_000;
     private static final double MAX_DISASSEMBLY_VELOCITY_SQUARED = 25.0; // 5 m/s
 
     public PhysicsAssemblerBlock(Properties properties) {
@@ -105,27 +104,26 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     }
 
     private void assemble(ServerLevel level, BlockState state, BlockPos pos, Player player, PhysicsAssemblerBlockEntity assembler) {
-        BlockPos target = pos.relative(state.getValue(FACING));
-        if (level.getBlockState(target).isAir()) {
+        // Only the one block sitting at the suction face (directly in front) is physicalized.
+        BlockPos target = pos.relative(state.getValue(FACING)).immutable();
+        var targetState = level.getBlockState(target);
+        if (targetState.isAir() || targetState.is(AstroDock.PHYSICS_ASSEMBLER.get()) || targetState.is(Blocks.BEDROCK)) {
             this.message(player, "astrodock.message.physics_assembler.no_target");
             return;
         }
 
-        SubLevelAssemblyHelper.GatherResult result = SubLevelAssemblyHelper.gatherConnectedBlocks(
-                target, level, MAX_BLOCKS_TO_ASSEMBLE,
-                (originPos, originState, candidatePos, candidateState, directionFrom) ->
-                        !candidateState.is(AstroDock.PHYSICS_ASSEMBLER.get()) && !candidateState.is(Blocks.BEDROCK));
+        BoundingBox3i bounds = new BoundingBox3i(
+                target.getX(), target.getY(), target.getZ(),
+                target.getX() + 1, target.getY() + 1, target.getZ() + 1);
+        bounds.set(
+                bounds.minX - 1,
+                bounds.minY - 1,
+                bounds.minZ - 1,
+                bounds.maxX + 1,
+                bounds.maxY + 1,
+                bounds.maxZ + 1);
 
-        if (result.assemblyState() != SubLevelAssemblyHelper.GatherResult.State.SUCCESS || result.blocks() == null || result.blocks().isEmpty()) {
-            if (result.assemblyState() == SubLevelAssemblyHelper.GatherResult.State.TOO_MANY_BLOCKS) {
-                this.message(player, "astrodock.message.physics_assembler.too_many_blocks", MAX_BLOCKS_TO_ASSEMBLE);
-            } else {
-                this.message(player, "astrodock.message.physics_assembler.no_blocks");
-            }
-            return;
-        }
-
-        ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, target, result.blocks(), result.boundingBox());
+        ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, target, List.of(target), bounds);
         if (subLevel == null || subLevel.getMassTracker().isInvalid()) {
             this.message(player, "astrodock.message.physics_assembler.failed");
             return;
@@ -134,7 +132,7 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         assembler.setSubLevel(subLevel.getUniqueId(), subLevel.getPlot().getCenterBlock());
         level.setBlock(pos, state.setValue(POWERED, true), Block.UPDATE_ALL);
         level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
-        this.message(player, "astrodock.message.physics_assembler.assembled", result.blocks().size());
+        this.message(player, "astrodock.message.physics_assembler.assembled", 1);
     }
 
     private void disassemble(ServerLevel level, BlockState state, BlockPos pos, Player player, PhysicsAssemblerBlockEntity assembler) {
