@@ -57,7 +57,7 @@ public class AstroDock {
 
     // Physics Assembler: right-click to assemble the connected blocks in front into a Sable sub-level, right-click again to disassemble
     public static final DeferredBlock<PhysicsAssemblerBlock> PHYSICS_ASSEMBLER = BLOCKS.registerBlock("physics_assembler",
-            () -> new PhysicsAssemblerBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0F, 4.0F).sound(SoundType.METAL)));
+            properties -> new PhysicsAssemblerBlock(properties.mapColor(MapColor.METAL).strength(2.0F, 4.0F).sound(SoundType.METAL)));
     public static final DeferredItem<BlockItem> PHYSICS_ASSEMBLER_ITEM = ITEMS.registerSimpleBlockItem("physics_assembler", PHYSICS_ASSEMBLER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_TYPE = BLOCK_ENTITY_TYPES.register("physics_assembler",
             () -> BlockEntityType.Builder.of(PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
