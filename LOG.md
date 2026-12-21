@@ -187,6 +187,21 @@
 
 ---
 
+## 15. モデルのテクスチャ適用を原文どおりに復元（黒い面の修正）
+
+- ユーザーの発言: スクリーンショット「これひどくない？」（物理化したペアの面が真っ黒になる不具合報告）
+  - 当初エージェントは「モデルの面が足りない」と診断したが、ユーザーが訂正:「足りないんじゃなくてコードが違うのでテクスチャをそのまま貼って」「そうただCreate入れないといけないところそこを削除し」「particleがなかったのでそこだけ削除particleはいらない」
+  - 合意した方針: 添付モデル（`block.json` / `item.json` / `lever.json`）とテクスチャをそのまま使う（面構成・UVは原文ママ）。Create必須な参照だけを同梱テクスチャに付け替え、particle参照は削除する
+  - ユーザーが `bearing_top.png` と `mechanical_bearing_side.png` を用意した
+- エージェントがやったこと:
+  - 原因の特定: v0.3.1 での変換時に、面ごとのテクスチャキー（台座の底面=`#2` bearing_top、台座の側面=`#3` mechanical_bearing_side、それ以外=`#4` physics_assembler）を全部 `#4`（1枚のPNG）に潰してしまっていた。そのため bearing_top / mechanical_bearing_side 用に作られたUVが physics_assembler.png の別の領域（透明な部分など）をサンプリングし、真っ黒い面になっていた。台座の底面UVも原文と違う値に書き換えていた
+  - ブロックOFF／ON・アイテムの3モデルを、原文の面・UV・テクスチャキーのまま復元（ON時のレバー傾けだけ従来どおり維持）
+  - テクスチャ参照の付け替え: `create:block/bearing_top` → 同梱した `astrodock:block/bearing_top`、`create:block/mechanical_bearing_side` → `astrodock:block/mechanical_bearing_side`、`simulated:block/physics_assembler` → `astrodock:block/physics_assembler`。particle キーは削除（Createの `andesite_casing` は使わない）
+  - `bearing_top.png` / `mechanical_bearing_side.png` を mod に同梱（Createなしで表示できる）
+  - mod バージョンを 0.5.1 に上げた
+
+---
+
 ## まとめ
 
 - コードの変更: この LOG.md の作成と、旧 README.md の削除、
@@ -210,3 +225,4 @@
   12. スクリーンショット「これバグってる真下が　あと真下のところが吸盤で」
   13. 「ましたではなく全ての方向に置くことができる」
   14. 「物理化した際アセンブラーも一緒に物理化…物理化したブロックを叩くと動く…長押し左クリックでブロックが壊れるように クリエイティブなら長押し5フレーム一瞬で破壊 サバイバルなら5フレームプラスそのブロックの長さ 叩いたら破片プラスその音がなる」
+  15. スクリーンショット「これひどくない？」＋「ask 足りないんじゃなくてコードが違うのでテクスチャをそのまま貼って」「そうただCreate入れないといけないところそこを削除し」「particleがなかったのでそこだけ削除particleはいらない」→ テクスチャ適用を原文どおりに復元し、Create参照を同梱テクスチャに付け替え、particleを削除
