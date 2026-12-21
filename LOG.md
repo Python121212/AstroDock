@@ -137,6 +137,20 @@
 
 ---
 
+## 11. Physics Assembler のモデル／テクスチャを添付ファイルに変更
+
+- ユーザーの発言: 「physics assemblerのテクスチャ　これにして」
+  （`block.json` / `item.json` / `lever.json` / `physics_assembler.png` を添付）
+- エージェントがやったこと:
+  - 添付の立体モデル（台座＋シャーシ＋ジョイント＋レバー）をブロック／アイテムモデルとして使用した
+  - テクスチャは添付の `physics_assembler.png` をそのまま使用した
+  - モデル内の Create 参照テクスチャは同梱テクスチャに付け替えた（Create 未導入でも欠けにならないように）
+  - 物理化中（ON）はレバーが倒れたモデルになるようにした
+  - 当たり判定をモデルの形（低い台座＋両側シャーシ＋中央ジョイント）に合わせた
+  - mod バージョンを 0.3.1 に上げた
+
+---
+
 ## まとめ
 
 - コードの変更: この LOG.md の作成と、旧 README.md の削除、
@@ -156,3 +170,4 @@
      「まずはphysics assemblerを作るまず　テクスチャも　専用のタブも」
   9. スクリーンショット「これなおして　テクスチャそれだけ」（latest.log 添付）
   10. 「まずはphysics assembler以外のブロックとアイテム削除…物理化ブロックは一つだけ…テクスチャはこれを使用して…吸盤みたいなところに置かれてるブロックが物理化」
+  11. 「physics assemblerのテクスチャ　これにして」（block.json / item.json / lever.json / physics_assembler.png 添付）

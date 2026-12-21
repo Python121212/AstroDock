@@ -20,6 +20,7 @@ import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -27,6 +28,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -41,6 +43,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -64,6 +69,62 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, POWERED);
+    }
+
+
+    // Collision boxes matching the model: low base plate, two side chassis rails,
+    // the cross piece and the centre joint (the lever/knob above are non-colliding).
+    private static final double[][] SHAPE_BOXES = {
+            {0, 0, 0, 16, 4, 16},
+            {11, 4, 2, 14, 13, 14},
+            {2, 4, 2, 5, 13, 14},
+            {5, 4, 2, 11, 6, 14},
+            {5, 6, 5, 11, 10, 11},
+    };
+    private static final VoxelShape SHAPE_NORTH = makeShape(Direction.NORTH);
+    private static final VoxelShape SHAPE_EAST = makeShape(Direction.EAST);
+    private static final VoxelShape SHAPE_SOUTH = makeShape(Direction.SOUTH);
+    private static final VoxelShape SHAPE_WEST = makeShape(Direction.WEST);
+
+    private static VoxelShape makeShape(Direction facing) {
+        VoxelShape shape = Shapes.empty();
+        for (double[] b : SHAPE_BOXES) {
+            double[] a = rotateXZ(b[0], b[2], facing);
+            double[] c = rotateXZ(b[3], b[5], facing);
+            double minX = Math.min(a[0], c[0]);
+            double maxX = Math.max(a[0], c[0]);
+            double minZ = Math.min(a[1], c[1]);
+            double maxZ = Math.max(a[1], c[1]);
+            shape = Shapes.or(shape, Shapes.box(
+                    minX / 16.0, b[1] / 16.0, minZ / 16.0,
+                    maxX / 16.0, b[4] / 16.0, maxZ / 16.0));
+        }
+        return shape;
+    }
+
+    private static double[] rotateXZ(double x, double z, Direction facing) {
+        return switch (facing) {
+            case NORTH -> new double[] {x, z};
+            case EAST -> new double[] {16.0 - z, x};
+            case SOUTH -> new double[] {16.0 - x, 16.0 - z};
+            case WEST -> new double[] {z, 16.0 - x};
+            default -> new double[] {x, z};
+        };
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(FACING)) {
+            case EAST -> SHAPE_EAST;
+            case SOUTH -> SHAPE_SOUTH;
+            case WEST -> SHAPE_WEST;
+            default -> SHAPE_NORTH;
+        };
+    }
+
+    @Override
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return this.getShape(state, level, pos, context);
     }
 
     @Override
