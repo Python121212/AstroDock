@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.python121212.astrodock.block.PhysicsAssemblerBlock;
 import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
+import com.python121212.astrodock.network.SubLevelHitPackets;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -69,6 +70,9 @@ public class AstroDock {
     public AstroDock(IEventBus modEventBus, ModContainer modContainer) {
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
+
+        // Punch / hold-break packets for physicalized blocks
+        modEventBus.addListener(SubLevelHitPackets::register);
 
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modEventBus);
