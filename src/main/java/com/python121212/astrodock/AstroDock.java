@@ -21,6 +21,7 @@ import com.python121212.astrodock.block.PhysicsAssemblerBlock;
 import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
 import com.python121212.astrodock.item.SuperGlueItem;
 import com.python121212.astrodock.network.SubLevelHitPackets;
+import com.python121212.astrodock.physics.FallSoundEvents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -84,6 +85,9 @@ public class AstroDock {
         // blocks in creative (the packet still reaches the server even
         // when the client cancels the click)
         NeoForge.EVENT_BUS.addListener(SubLevelHitPackets::onLeftClickBlock);
+
+        // Landing/thud sounds whose volume follows speed, tumbling and mass
+        NeoForge.EVENT_BUS.addListener(FallSoundEvents::onServerTick);
 
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modEventBus);
