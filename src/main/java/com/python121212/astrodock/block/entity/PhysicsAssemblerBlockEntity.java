@@ -304,9 +304,9 @@ public class PhysicsAssemblerBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void remove() {
+    public void setRemoved() {
         this.stopDisassembling();
-        super.remove();
+        super.setRemoved();
     }
 
     // Ported from Simulated's SimMathUtils: closest yaw of an orientation,
