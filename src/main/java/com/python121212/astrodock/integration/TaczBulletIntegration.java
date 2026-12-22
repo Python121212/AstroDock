@@ -79,32 +79,50 @@ public class TaczBulletIntegration {
 
     // TaCZ's bullet entity class and its public getDamage(Vec3) method,
     // resolved reflectively (this class is only loaded when TaCZ exists).
-    private static final Class<?> BULLET_CLASS;
-    private static final Method GET_DAMAGE_METHOD;
-    static {
-        Class<?> bulletClass = null;
-        Method getDamage = null;
-        try {
-            bulletClass = Class.forName("com.tacz.guns.entity.EntityKineticBullet");
-            getDamage = bulletClass.getMethod("getDamage", Vec3.class);
-        } catch (ReflectiveOperationException | LinkageError e) {
-            AstroDock.LOGGER.warn("[astrodock-tacz] EntityKineticBullet not accessible, integration disabled: {}", e.toString());
-        }
-        BULLET_CLASS = bulletClass;
-        GET_DAMAGE_METHOD = getDamage;
-    }
+    //
+    // IMPORTANT: resolution is lazy and non-initializing. Resolving with
+    // Class.forName(name) during mod construction runs
+    // EntityKineticBullet.<clinit> before TaCZ registers its entity type,
+    // which fails with "Registry is already frozen" and permanently breaks
+    // the class for TaCZ itself (verified in crash log). So we resolve on
+    // first use during gameplay, with initialize=false; the class is then
+    // already initialized by TaCZ's own registration.
+    private static volatile boolean resolved;
+    private static Class<?> bulletClass;
+    private static Method getDamageMethod;
     private static final float FALLBACK_DAMAGE = 6.0F;
 
+    private static void ensureResolved() {
+        if (resolved) {
+            return;
+        }
+        synchronized (TaczBulletIntegration.class) {
+            if (resolved) {
+                return;
+            }
+            try {
+                bulletClass = Class.forName("com.tacz.guns.entity.EntityKineticBullet", false,
+                        TaczBulletIntegration.class.getClassLoader());
+                getDamageMethod = bulletClass.getMethod("getDamage", Vec3.class);
+            } catch (ReflectiveOperationException | LinkageError e) {
+                AstroDock.LOGGER.warn("[astrodock-tacz] EntityKineticBullet not accessible, integration disabled: {}", e.toString());
+            }
+            resolved = true;
+        }
+    }
+
     private static boolean isTaczBullet(Entity entity) {
-        return BULLET_CLASS != null && BULLET_CLASS.isInstance(entity);
+        ensureResolved();
+        return bulletClass != null && bulletClass.isInstance(entity);
     }
 
     private static float bulletDamage(Entity bullet, Vec3 hitPoint) {
-        if (GET_DAMAGE_METHOD == null) {
+        ensureResolved();
+        if (getDamageMethod == null) {
             return FALLBACK_DAMAGE;
         }
         try {
-            Object result = GET_DAMAGE_METHOD.invoke(bullet, hitPoint);
+            Object result = getDamageMethod.invoke(bullet, hitPoint);
             return result instanceof Number number ? number.floatValue() : FALLBACK_DAMAGE;
         } catch (ReflectiveOperationException | LinkageError e) {
             return FALLBACK_DAMAGE;
