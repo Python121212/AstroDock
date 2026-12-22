@@ -9,6 +9,7 @@
   "astrodock.configuration.magicNumber": "Magic Number",
   "block.astrodock.physics_assembler": "Physics Assembler",
   "item.astrodock.super_glue": "Super Glue",
+  "astrodock.message.super_glue.click_again": "Click again to confirm (Shift+right-click to cancel)",
   "astrodock.message.super_glue.too_far": "The glue area corners are too far apart (keep under 24 blocks)",
   "astrodock.message.super_glue.too_big": "The glue area is too big (max 7000 blocks)",
   "astrodock.message.physics_assembler.assembled": "Assembled the Physics Assembler and %s block into a physics sub-level",

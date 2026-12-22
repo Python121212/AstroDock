@@ -2,6 +2,7 @@
   "itemGroup.astrodock": "AstroDock",
   "block.astrodock.physics_assembler": "フィジクス・アセンブラー（物理組み立て機）",
   "item.astrodock.super_glue": "スーパーグルー",
+  "astrodock.message.super_glue.click_again": "もう一度右クリックで確定（Shift+右クリックでキャンセル）",
   "astrodock.message.super_glue.too_far": "接着範囲の角同士が遠すぎます（24ブロック未満にしてください）",
   "astrodock.message.super_glue.too_big": "接着範囲が大きすぎます（最大7000ブロックまでです）",
   "astrodock.message.physics_assembler.assembled": "アセンブラーと%s個のブロックを物理サブレベルにしました",
