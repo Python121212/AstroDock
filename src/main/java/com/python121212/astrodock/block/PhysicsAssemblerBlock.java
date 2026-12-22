@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.joml.Vector3d;
 
@@ -245,24 +246,44 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     }
 
     private void disassemble(ServerLevel level, BlockState state, BlockPos pos, Player player, PhysicsAssemblerBlockEntity assembler) {
-        if (assembler.getSubLevelId() == null || assembler.getPlotAnchor() == null) {
-            level.setBlock(pos, state.setValue(POWERED, false), Block.UPDATE_ALL);
-            this.message(player, "astrodock.message.physics_assembler.no_sub_level");
-            return;
-        }
-
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null) {
             this.message(player, "astrodock.message.physics_assembler.failed");
             return;
         }
 
-        SubLevel subLevel = container.getSubLevel(assembler.getSubLevelId());
-        if (!(subLevel instanceof ServerSubLevel serverSubLevel)) {
-            assembler.clearSubLevel();
-            level.setBlock(pos, state.setValue(POWERED, false), Block.UPDATE_ALL);
-            this.message(player, "astrodock.message.physics_assembler.sub_level_not_found");
-            return;
+        UUID subLevelId = assembler.getSubLevelId();
+        BlockPos plotAnchor = assembler.getPlotAnchor();
+        SubLevel subLevel = subLevelId != null ? container.getSubLevel(subLevelId) : null;
+        ServerSubLevel serverSubLevel;
+        if (subLevel instanceof ServerSubLevel found) {
+            serverSubLevel = found;
+            if (plotAnchor == null) {
+                plotAnchor = found.getPlot().getCenterBlock();
+            }
+        } else {
+            // The assembler's stored link can be missing or stale (for
+            // example after several physicalize/disassemble cycles with the
+            // same assembler, or when the assembler was broken off and
+            // placed against the body again). Recover from the sub-level
+            // containing the clicked block: for bodies assembled by this
+            // block, the anchor block sits at the plot centre.
+            SubLevel containing = Sable.HELPER.getContaining(level, pos);
+            if (containing instanceof ServerSubLevel containingServer) {
+                serverSubLevel = containingServer;
+                subLevelId = containingServer.getUniqueId();
+                plotAnchor = containingServer.getPlot().getCenterBlock();
+                AstroDock.LOGGER.warn("[astrodock-disassemble] assembler link missing/stale at {}, recovered sub-level {} via containing sub-level",
+                        pos, subLevelId);
+            } else {
+                boolean hadLink = assembler.getSubLevelId() != null;
+                assembler.clearSubLevel();
+                level.setBlock(pos, state.setValue(POWERED, false), Block.UPDATE_ALL);
+                this.message(player, hadLink
+                        ? "astrodock.message.physics_assembler.sub_level_not_found"
+                        : "astrodock.message.physics_assembler.no_sub_level");
+                return;
+            }
         }
 
         RigidBodyHandle handle = RigidBodyHandle.of(serverSubLevel);
@@ -271,34 +292,14 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             return;
         }
 
-        List<BlockPos> blocks = new ArrayList<>();
         LevelPlot plot = serverSubLevel.getPlot();
-        for (PlotChunkHolder chunk : plot.getLoadedChunks()) {
-            BoundingBox3ic chunkBounds = chunk.getBoundingBox();
-            if (chunkBounds == null || chunkBounds == BoundingBox3i.EMPTY) {
-                continue;
-            }
-            for (int x = chunkBounds.minX(); x <= chunkBounds.maxX(); x++) {
-                for (int y = chunkBounds.minY(); y <= chunkBounds.maxY(); y++) {
-                    for (int z = chunkBounds.minZ(); z <= chunkBounds.maxZ(); z++) {
-                        BlockPos plotPos = new BlockPos(
-                                x + chunk.getPos().getMinBlockX(),
-                                y,
-                                z + chunk.getPos().getMinBlockZ());
-                        if (!level.getBlockState(plotPos).isAir()) {
-                            blocks.add(plotPos);
-                        }
-                    }
-                }
-            }
-        }
+        List<BlockPos> blocks = collectPlotBlocks(level, plot);
 
         if (blocks.isEmpty()) {
             this.message(player, "astrodock.message.physics_assembler.no_blocks");
             return;
         }
 
-        BlockPos plotAnchor = assembler.getPlotAnchor();
         BlockPos glueMinRel = assembler.hasGlueBox() ? assembler.getGlueMinRel() : null;
         BlockPos glueMaxRel = assembler.hasGlueBox() ? assembler.getGlueMaxRel() : null;
         BlockPos goal = BlockPos.containing(serverSubLevel.logicalPose().transformPosition(Vec3.atCenterOf(plotAnchor)));
@@ -321,16 +322,16 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             // The sub-level may already have been removed by the move; only
             // report it if it is actually still around afterwards (below).
             AstroDock.LOGGER.error("[astrodock-disassemble] removeSubLevel failed for {}: {}",
-                    assembler.getSubLevelId(), e.toString());
+                    subLevelId, e.toString());
         }
-        if (assembler.getSubLevelId() != null && container.getSubLevel(assembler.getSubLevelId()) != null) {
+        if (subLevelId != null && container.getSubLevel(subLevelId) != null) {
             List<BlockPos> remaining = collectPlotBlocks(level, plot);
             AstroDock.LOGGER.error(
                     "[astrodock-disassemble] sub-level {} still exists after disassembly with {} block(s) left in the plot: {}",
-                    assembler.getSubLevelId(), remaining.size(), remaining);
+                    subLevelId, remaining.size(), remaining);
         }
         AstroDock.LOGGER.info("[astrodock-disassemble] moved {} block(s) out of sub-level {}",
-                blocks.size(), assembler.getSubLevelId());
+                blocks.size(), subLevelId);
 
         assembler.clearSubLevel();
         BlockState worldAssemblerState = level.getBlockState(assemblerWorldPos);
