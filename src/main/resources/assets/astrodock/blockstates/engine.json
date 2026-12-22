@@ -9,11 +9,11 @@
       "x": 90
     },
     "facing=north": {
-      "model": "astrodock:block/engine",
-      "y": 180
+      "model": "astrodock:block/engine"
     },
     "facing=south": {
-      "model": "astrodock:block/engine"
+      "model": "astrodock:block/engine",
+      "y": 180
     },
     "facing=west": {
       "model": "astrodock:block/engine",
