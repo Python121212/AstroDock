@@ -397,3 +397,10 @@
 - 接着範囲は回転も追従して復元する（本家がグルー実体を90度回転で運ぶのと同じ挙動）。Create依存部分（SmartBlockEntity・Registrate・Veilパケット・Deployer等）はバニラ同等に置換し、本家アセット（ARR）はコピーしていない。コードはMITライセンスの範囲で出典を明記した。
 - 移植に当たり確認したSable 2.0.6 API: PhysicsPipeline.addConstraint / FreeConstraintConfiguration(pos1,pos2,orientation) / PhysicsConstraintHandle.setMotor / Pose3d.transformPosition・transformInverse / MassData.getCenterOfMass / SubLevelAssemblyHelper.moveBlocks・moveTrackingPoints・AssemblyTransform.apply / ServerSubLevel.boundingBox / RigidBodyHandle.getAngularVelocity。
   29. ユーザーアップロードのSimulated 1.3.3 zipを実際に確認して「作ってアセンブラー」→ 解除を本家式（姿勢を揃えてから戻す）に移植
+
+## 30. 物理化中に壊して付け直したアセンブラーが「組立」になってしまう問題の修正
+
+- ユーザー報告: 物理化 → アセンブラーだけ壊す → 物理化ブロックを殴って動かす → アセンブラーを付け直すと、本来「解除（オフ）」になるはずが「組立（オン）」になってしまう。
+- 原因: 右クリックの判定が POWERED（レバー状態）だけだったため、付け直したアセンブラー（レバーオフ設置）は組立側に流れてしまっていた。解除側のリンク復旧（v0.0.10）は組立側に流れるケースには効かなかった。
+- 修正: 右クリック時、アセンブラー自身がサブレベル内にいる、または吸盤先のブロックがサブレベル内にある場合は、レバー状態に関係なく解除として扱う。リンク復旧も本体位置→吸盤先の順で試す。配置側のアンカーもプロット座標であることを保証した。
+  30. 「物理中に壊して付け直すと次がオンになる」→ 右クリック判定をレバー状態だけでなく物理化状態でも行うよう修正
