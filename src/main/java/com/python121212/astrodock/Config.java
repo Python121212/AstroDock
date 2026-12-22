@@ -21,6 +21,10 @@ public class Config {
             .comment("Whether to log the dirt block on common setup")
             .define("logDirtBlock", true);
 
+    public static final ModConfigSpec.BooleanValue TACZ_ENABLED = BUILDER
+            .comment("Whether TaCZ bullets can push and break physicalized blocks (only active when TaCZ is installed)")
+            .define("taczIntegrationEnabled", true);
+
     public static final ModConfigSpec.IntValue MAGIC_NUMBER = BUILDER
             .comment("A magic number")
             .defineInRange("magicNumber", 42, 0, Integer.MAX_VALUE);

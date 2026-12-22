@@ -99,3 +99,11 @@ AstroDock mod for Minecraft 1.21.1 (NeoForge).
     ordering="NONE"
     side="BOTH"
     reason="AstroDock Physics Assembler uses Sable sub-levels for physics."
+
+[[dependencies.${mod_id}]]
+    modId="tacz"
+    type="optional"
+    versionRange="[1.2.0,)"
+    ordering="AFTER"
+    side="BOTH"
+    reason="Optional: TaCZ bullets can push and break physicalized blocks. AstroDock works without TaCZ."

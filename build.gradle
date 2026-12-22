@@ -138,6 +138,11 @@ dependencies {
         exclude group: "maven.modrinth"
     }
 
+    // TaCZ (official NeoForge 1.21.1, 1.2.0): compile-only. The integration
+    // is optional at runtime and guarded by ModList.isLoaded("tacz"), so
+    // this dependency is never bundled and adds no runtime cost without TaCZ.
+    compileOnly("curse.maven:timeless-and-classics-zero-1028108:9454361")
+
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
