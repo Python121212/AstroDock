@@ -4,6 +4,7 @@
         32
     ],
     "textures": {
+        "particle": "astrodock:block/physics_assembler",
         "2": "astrodock:block/bearing_top",
         "3": "astrodock:block/mechanical_bearing_side",
         "4": "astrodock:block/physics_assembler"

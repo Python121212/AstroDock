@@ -267,6 +267,9 @@ public final class SubLevelHitPackets {
         }
         ServerLevel level = player.serverLevel();
         int progress = Math.max(-1, Math.min(9, payload.progress()));
+        if (progress >= 0 && player.isCreative()) {
+            return;
+        }
 
         SubLevel subLevel = Sable.HELPER.getContaining(level, payload.pos());
         if (!(subLevel instanceof ServerSubLevel serverSubLevel)) {
