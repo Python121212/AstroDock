@@ -12,9 +12,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -73,6 +76,8 @@ public final class GlueClientEvents {
             hintTimer = 40;
             mc.player.displayClientMessage(
                     Component.translatable("astrodock.message.super_glue.click_again"), true);
+            mc.level.playSound(mc.player, pos, SoundEvents.BLOCK_SLIME_BLOCK_PLACE,
+                    SoundSource.BLOCKS, 0.5F, 0.85F);
             mc.player.swing(hand);
             return;
         }
@@ -90,6 +95,8 @@ public final class GlueClientEvents {
         }
         PacketDistributor.sendToServer(new SubLevelHitPackets.GlueAreaPayload(
                 area.min(), area.max(), hand == InteractionHand.OFF_HAND ? 1 : 0));
+        mc.level.playSound(mc.player, pos, SoundEvents.BLOCK_SLIME_BLOCK_PLACE,
+                SoundSource.BLOCKS, 0.5F, 0.95F);
         mc.player.swing(hand);
     }
 
@@ -155,6 +162,13 @@ public final class GlueClientEvents {
         PoseStack pose = event.getPoseStack();
         var bufferSource = mc.renderBuffers().bufferSource();
         VertexConsumer consumer = bufferSource.getBuffer(RenderType.lines());
+        // The level-render pose stack is camera-relative: world coordinates
+        // must be shifted by the camera position, otherwise the boxes are
+        // drawn far away from where they actually are. (Create's Outliner
+        // does the same camera-relative drawing.)
+        Vec3 cameraPos = mc.gameRenderer.getMainCamera().getPosition();
+        pose.pushPose();
+        pose.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
         for (GlueData.Area area : GlueAreaCache.get(mc.level.dimension().location())) {
             drawBox(pose, consumer, area, 0.2F, 1.0F, 0.2F, 0.9F);
         }
@@ -166,6 +180,7 @@ public final class GlueClientEvents {
                 drawBox(pose, consumer, preview, 1.0F, 0.25F, 0.25F, 1.0F);
             }
         }
+        pose.popPose();
         bufferSource.endBatch(RenderType.lines());
     }
 
@@ -174,7 +189,7 @@ public final class GlueClientEvents {
     // band, like Create's selection outline.
     private static void drawBox(PoseStack pose, VertexConsumer consumer, GlueData.Area area,
             float red, float green, float blue, float alpha) {
-        double[] offsets = {-0.02, -0.01, 0.0, 0.01, 0.02};
+        double[] offsets = {-0.03, -0.015, 0.0, 0.015, 0.03};
         for (double offset : offsets) {
             double expand = 0.002 + offset;
             net.minecraft.client.renderer.LevelRenderer.renderLineBox(pose, consumer,
