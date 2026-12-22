@@ -1,10 +1,8 @@
 package com.python121212.astrodock.integration;
 
 import java.lang.reflect.Method;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -43,9 +41,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 
 /**
@@ -63,8 +59,10 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  *
  * <p>How hits are detected: TaCZ bullets raycast world blocks only, and
  * physicalized blocks live in sub-level plot space, so a bullet would
- * otherwise pass through the rendered body. Instead we track live bullets
- * server-side and, each tick, transform the bullet's movement segment into
+ * otherwise pass through the rendered body. Instead, at the very start of
+ * each bullet's tick (before it moves or discards itself on a world hit),
+ * we take its movement segment (position + deltaMovement, the same segment
+ * TaCZ raycasts) and transform it into
  * each nearby sub-level's plot space and raycast there with a small voxel
  * traversal over the blocks' collision shapes (plot blocks are real blocks
  * in the level at plot coordinates).
@@ -133,25 +131,15 @@ public class TaczBulletIntegration {
         }
     }
 
-    // Live bullets -> position at the end of the previous tick (server only).
-    private final Map<Entity, Vec3> lastPositions = new IdentityHashMap<>();
     // Accumulated bullet damage per plot block, keyed by dimension + position.
     private final Map<String, Float> blockDamage = new HashMap<>();
     // Diagnostics (once per session / sub-level) so hit processing is
     // observable in normal logs without enabling debug logging.
     private boolean trackingLogged;
+    private boolean segmentLogged;
+    private boolean boundsRejectLogged;
+    private boolean raycastMissLogged;
     private final Set<UUID> hitLoggedSubLevels = new HashSet<>();
-    // How far around a sub-level to look for bullets when scanning.
-    // Must exceed one tick of bullet travel (~10 blocks at most).
-    private static final double SCAN_INFLATE = 16.0;
-
-    @SubscribeEvent
-    public void onEntityJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel() instanceof ServerLevel && isTaczBullet(event.getEntity())) {
-            this.lastPositions.put(event.getEntity(), event.getEntity().position());
-            this.logTrackingStarted("join event");
-        }
-    }
 
     private void logTrackingStarted(String via) {
         if (!this.trackingLogged) {
@@ -160,17 +148,24 @@ public class TaczBulletIntegration {
         }
     }
 
+    /**
+     * Processes each bullet's movement segment at the very start of its
+     * tick, before the bullet moves (and possibly discards itself on a
+     * world hit during that same tick). The segment is the one TaCZ itself
+     * raycasts this tick: current position plus deltaMovement. The previous
+     * LevelTickEvent.Post approach lost segments whenever the bullet was
+     * removed during its own tick (the leave event cleared tracking before
+     * the post-tick processing ran), so fast bullets crossing a thin body
+     * never produced a hit. Handling bullets here also needs no separate
+     * discovery: every live bullet ticks through this event.
+     */
     @SubscribeEvent
-    public void onEntityLeave(EntityLeaveLevelEvent event) {
-        this.lastPositions.remove(event.getEntity());
-    }
-
-    @SubscribeEvent
-    public void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) {
+    public void onEntityTick(EntityTickEvent.Pre event) {
+        Entity bullet = event.getEntity();
+        if (!(bullet.level() instanceof ServerLevel level)) {
             return;
         }
-        if (!Config.TACZ_ENABLED.get()) {
+        if (!Config.TACZ_ENABLED.get() || !isTaczBullet(bullet)) {
             return;
         }
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
@@ -178,57 +173,26 @@ public class TaczBulletIntegration {
             return;
         }
         List<ServerSubLevel> subLevels = container.getAllSubLevels();
-        boolean hasSubLevels = !subLevels.isEmpty();
-
-        // Discover bullets by scanning around each sub-level. The join
-        // event alone proved unreliable for TaCZ bullets (no tracking, no
-        // hits, no logs in the reported session), so discovery must not
-        // depend on it. The join-event path still helps for bullets spawned
-        // very close to a body (segment from the spawn tick).
-        if (hasSubLevels) {
-            ensureResolved();
-            if (bulletClass != null) {
-                @SuppressWarnings("unchecked")
-                Class<? extends Entity> bulletType = (Class<? extends Entity>) bulletClass;
-                for (ServerSubLevel subLevel : subLevels) {
-                    BoundingBox3dc bounds = subLevel.boundingBox();
-                    AABB area = new AABB(
-                            bounds.minX() - SCAN_INFLATE, bounds.minY() - SCAN_INFLATE, bounds.minZ() - SCAN_INFLATE,
-                            bounds.maxX() + SCAN_INFLATE, bounds.maxY() + SCAN_INFLATE, bounds.maxZ() + SCAN_INFLATE);
-                    for (Entity bullet : level.getEntitiesOfClass(bulletType, area)) {
-                        if (!this.lastPositions.containsKey(bullet)) {
-                            this.lastPositions.put(bullet, bullet.position());
-                            this.logTrackingStarted("tick scan");
-                        }
-                    }
-                }
-            }
+        if (subLevels.isEmpty()) {
+            return;
         }
-
-        // Snapshot: processing may discard bullets and mutate the map.
-        for (Entity bullet : new ArrayList<>(this.lastPositions.keySet())) {
-            Vec3 start = this.lastPositions.get(bullet);
-            if (start == null || bullet.level() != level || !bullet.isAlive()) {
-                this.lastPositions.remove(bullet);
-                continue;
-            }
-            Vec3 end = bullet.position();
-            this.lastPositions.put(bullet, end);
-            if (!hasSubLevels || start.distanceToSqr(end) < 1.0E-6) {
-                // Nothing physicalized (or bullet did not move): positions
-                // stay fresh so a sub-level created later still sees correct
-                // segments.
-                continue;
-            }
-            this.processBullet(level, container, bullet, start, end);
-            if (!bullet.isAlive()) {
-                this.lastPositions.remove(bullet);
-            }
+        Vec3 delta = bullet.getDeltaMovement();
+        if (delta.lengthSqr() < 1.0E-9) {
+            return;
         }
+        Vec3 start = bullet.position();
+        Vec3 end = start.add(delta);
+        if (!this.segmentLogged) {
+            this.segmentLogged = true;
+            AstroDock.LOGGER.info("[astrodock-tacz] diag segment start={} end={} deltaLen={}",
+                    start, end, delta.length());
+        }
+        this.logTrackingStarted("entity tick");
+        this.processBullet(level, container, subLevels, bullet, start, end);
     }
 
     private void processBullet(ServerLevel level, ServerSubLevelContainer container,
-            Entity bullet, Vec3 start, Vec3 end) {
+            List<ServerSubLevel> subLevels, Entity bullet, Vec3 start, Vec3 end) {
         double segMinX = Math.min(start.x, end.x) - 0.5;
         double segMinY = Math.min(start.y, end.y) - 0.5;
         double segMinZ = Math.min(start.z, end.z) - 0.5;
@@ -241,11 +205,19 @@ public class TaczBulletIntegration {
         Vec3 bestWorldHit = null;
         double bestDistance = Double.MAX_VALUE;
 
-        for (ServerSubLevel subLevel : container.getAllSubLevels()) {
+        for (ServerSubLevel subLevel : subLevels) {
             BoundingBox3dc bounds = subLevel.boundingBox();
             if (bounds.maxX() < segMinX || bounds.minX() > segMaxX
                     || bounds.maxY() < segMinY || bounds.minY() > segMaxY
                     || bounds.maxZ() < segMinZ || bounds.minZ() > segMaxZ) {
+                if (!this.boundsRejectLogged) {
+                    this.boundsRejectLogged = true;
+                    AstroDock.LOGGER.info(
+                            "[astrodock-tacz] diag bounds-reject seg=({},{},{})-({},{},{}) bounds=({},{},{})-({},{},{})",
+                            segMinX, segMinY, segMinZ, segMaxX, segMaxY, segMaxZ,
+                            bounds.minX(), bounds.minY(), bounds.minZ(),
+                            bounds.maxX(), bounds.maxY(), bounds.maxZ());
+                }
                 continue;
             }
             Pose3d pose = subLevel.logicalPose();
@@ -255,6 +227,12 @@ public class TaczBulletIntegration {
                     new Vec3(localStart.x, localStart.y, localStart.z),
                     new Vec3(localEnd.x, localEnd.y, localEnd.z));
             if (hit == null) {
+                if (!this.raycastMissLogged) {
+                    this.raycastMissLogged = true;
+                    AstroDock.LOGGER.info(
+                            "[astrodock-tacz] diag raycast-miss localStart={} localEnd={} posePos={} rotPt={}",
+                            localStart, localEnd, pose.position(), pose.rotationPoint());
+                }
                 continue;
             }
             Vec3 worldHit = pose.transformPosition(hit.getLocation());
