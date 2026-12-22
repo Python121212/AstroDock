@@ -7,6 +7,8 @@ import com.python121212.astrodock.AstroDock;
 
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
+import dev.ryanhcode.sable.companion.math.JOMLConversion;
+import org.joml.Vector3d;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
@@ -50,15 +52,15 @@ public final class SubLevelHitPackets {
     }
 
     /** Sent when the player first taps (left-clicks) a physicalized block. */
-    public record PunchPayload(BlockPos pos, Vec3 hitLocal, Vec3 direction) implements CustomPacketPayload {
+    public record PunchPayload(BlockPos pos, Vec3 hitWorld, Vec3 direction) implements CustomPacketPayload {
         public static final Type<PunchPayload> TYPE = new Type<>(
                 ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "punch_sub_level_block"));
         public static final StreamCodec<RegistryFriendlyByteBuf, PunchPayload> CODEC = StreamCodec.of(
                 (buf, payload) -> {
                     buf.writeBlockPos(payload.pos);
-                    buf.writeDouble(payload.hitLocal.x);
-                    buf.writeDouble(payload.hitLocal.y);
-                    buf.writeDouble(payload.hitLocal.z);
+                    buf.writeDouble(payload.hitWorld.x);
+                    buf.writeDouble(payload.hitWorld.y);
+                    buf.writeDouble(payload.hitWorld.z);
                     buf.writeDouble(payload.direction.x);
                     buf.writeDouble(payload.direction.y);
                     buf.writeDouble(payload.direction.z);
@@ -89,7 +91,7 @@ public final class SubLevelHitPackets {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        var registrar = event.registrar("2");
         registrar.playToServer(PunchPayload.TYPE, PunchPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> handlePunch(payload, context)));
         registrar.playToServer(BreakPayload.TYPE, BreakPayload.CODEC,
@@ -145,7 +147,7 @@ public final class SubLevelHitPackets {
             return;
         }
 
-        Vec3 worldHit = serverSubLevel.logicalPose().transformPosition(payload.hitLocal());
+        Vec3 worldHit = payload.hitWorld();
         if (player.getEyePosition().distanceTo(worldHit) > player.blockInteractionRange() + 1.5) {
             return;
         }
@@ -169,12 +171,18 @@ public final class SubLevelHitPackets {
         if (!Double.isFinite(mass) || mass <= 0.0) {
             mass = 1.0;
         }
-        // In survival Sable's own punch (with its config multiplier) also fires;
-        // here we add a smaller share. In creative Sable suppresses its punch
-        // (it expects the block to break), so apply the full impulse ourselves.
-        double scale = player.isCreative() ? 1.0 : 0.4;
-        double impulseMag = strength * punchCurve(mass) * scale;
-        handle.applyImpulseAtPoint(payload.hitLocal(), localDirection.scale(impulseMag));
+        // Match Sable's own punch tuning (its config multiplier defaults
+        // to 2.1). In survival Sable's punch also fires, so only add a
+        // small share there; in creative Sable suppresses its punch
+        // (it expects the block to break), so apply the full impulse.
+        double scale = player.isCreative() ? 1.0 : 0.25;
+        double impulseMag = strength * punchCurve(mass) * 2.1 * scale;
+
+        // Convert the world-space hit point into plot coordinates with the
+        // authoritative server pose, then apply the impulse at that point.
+        Vector3d localHit = serverSubLevel.logicalPose()
+                .transformPositionInverse(JOMLConversion.toJOML(worldHit));
+        handle.applyImpulseAtPoint(localHit, JOMLConversion.toJOML(localDirection.scale(impulseMag)));
 
         level.sendParticles(
                 new BlockParticleOption(ParticleTypes.BLOCK, state),
