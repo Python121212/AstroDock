@@ -231,7 +231,10 @@ public class TaczBulletIntegration {
             this.blockDamage.remove(damageKey);
         } else {
             this.applyPush(level, container, bullet, bestSubLevel, bestHit, damage);
-            this.applyDamage(level, container, bullet, bestSubLevel, plotPos, state, damage, damageKey);
+            boolean broke = this.applyDamage(level, container, bullet, bestSubLevel, plotPos, state, damage, damageKey);
+            if (!broke) {
+                this.playHitFeedback(level, bullet, plotPos, state, bestWorldHit, damage);
+            }
         }
         // The block stopped the bullet (explosive ammo does not explode on
         // sub-level bodies for now; the impact damage/push above applies).
@@ -363,11 +366,11 @@ public class TaczBulletIntegration {
         container.physicsSystem().getPipeline().applyImpulse(subLevel, localHit, impulse);
     }
 
-    private void applyDamage(ServerLevel level, ServerSubLevelContainer container, Entity bullet,
+    private boolean applyDamage(ServerLevel level, ServerSubLevelContainer container, Entity bullet,
             ServerSubLevel subLevel, BlockPos plotPos, BlockState state, float damage, String damageKey) {
         float hardness = state.getDestroySpeed(level, plotPos);
         if (hardness < 0.0F) {
-            return;
+            return false;
         }
         float accumulated = this.blockDamage.getOrDefault(damageKey, 0.0F) + damage;
         float needed = hardness * DAMAGE_PER_HARDNESS;
@@ -375,7 +378,7 @@ public class TaczBulletIntegration {
             this.blockDamage.put(damageKey, accumulated);
             AstroDock.LOGGER.debug("[astrodock-tacz] hit {} damage {}/{} bulletDamage={}",
                     plotPos, accumulated, needed, damage);
-            return;
+            return false;
         }
         this.blockDamage.remove(damageKey);
 
@@ -403,5 +406,30 @@ public class TaczBulletIntegration {
                 // The sub-level may already have been removed; nothing to do.
             }
         }
+        return true;
+    }
+
+    // Impact feedback for a bullet that hit but did not break the block:
+    // a few debris chips at the hit point plus the block's hit sound,
+    // mirroring punch feedback (volume scaled by bullet damage so single
+    // pellets are quiet and heavy rounds are loud).
+    private void playHitFeedback(ServerLevel level, Entity bullet, BlockPos plotPos,
+            BlockState state, Vec3 worldHit, float damage) {
+        if (state.getFluidState().isEmpty()) {
+            Vec3 velocity = bullet.getDeltaMovement();
+            Vec3 pos = worldHit;
+            if (velocity.lengthSqr() > 1.0E-9) {
+                pos = worldHit.add(velocity.normalize().scale(-0.05));
+            }
+            level.sendParticles(
+                    new BlockParticleOption(ParticleTypes.BLOCK, state),
+                    pos.x, pos.y, pos.z,
+                    (int) (Math.random() * 3.0) + 6, 0.08, 0.08, 0.08, 0.02);
+        }
+        Entity owner = bullet instanceof net.minecraft.world.entity.projectile.Projectile projectile ? projectile.getOwner() : null;
+        SoundType soundType = state.getSoundType(level, plotPos, owner);
+        float volume = Math.clamp(damage * 0.08F, 0.35F, 1.0F);
+        level.playSound(null, worldHit.x, worldHit.y, worldHit.z,
+                soundType.getHitSound(), SoundSource.BLOCKS, volume, soundType.getPitch());
     }
 }

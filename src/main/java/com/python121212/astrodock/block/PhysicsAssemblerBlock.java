@@ -195,6 +195,36 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         return InteractionResult.SUCCESS;
     }
 
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, block, fromPos, movedByPiston);
+        if (level.isClientSide || !(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (!(level.getBlockEntity(pos) instanceof PhysicsAssemblerBlockEntity assembler)) {
+            return;
+        }
+        // Only assemblers sitting in the world follow redstone. A
+        // physicalized assembler lives in plot space where world signals
+        // are meaningless; its stored signal was synced when it left the
+        // world (and again at restoration), so edges are not re-fired.
+        if (Sable.HELPER.getContaining(serverLevel, pos) != null) {
+            return;
+        }
+        boolean signal = serverLevel.hasNeighborSignal(pos);
+        if (signal == assembler.isRedstoneSignal()) {
+            return;
+        }
+        assembler.setRedstoneSignal(signal);
+        if (signal) {
+            if (!state.getValue(POWERED)) {
+                this.assemble(serverLevel, state, pos, null, assembler);
+            }
+        } else if (state.getValue(POWERED)) {
+            this.disassemble(serverLevel, state, pos, null, assembler);
+        }
+    }
+
     private void assemble(ServerLevel level, BlockState state, BlockPos pos, Player player, PhysicsAssemblerBlockEntity assembler) {
         // Only the one block stuck to the suction cup (in the FACING direction) is physicalized.
         BlockPos target = pos.relative(state.getValue(FACING)).immutable();
@@ -362,7 +392,7 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         // Persist the resolved link (also repairs a stale/missing one), then
         // let the block entity align the body before placing it back.
         assembler.setSubLevel(subLevelId, plotAnchor);
-        assembler.startDisassembling(level, serverSubLevel, player.getUUID());
+        assembler.startDisassembling(level, serverSubLevel, player != null ? player.getUUID() : null);
         level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
     }
 
@@ -404,6 +434,11 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     }
 
     private void message(Player player, String key, Object... args) {
+        if (player == null) {
+            // Redstone-triggered operation: nobody to notify, keep a trace.
+            AstroDock.LOGGER.debug("[astrodock-assembler] {} (redstone trigger, no player)", key);
+            return;
+        }
         player.displayClientMessage(Component.translatable(key, args), true);
     }
 }

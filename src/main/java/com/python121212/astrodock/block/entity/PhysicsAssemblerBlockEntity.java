@@ -62,6 +62,11 @@ public class PhysicsAssemblerBlockEntity extends BlockEntity {
     private boolean hasGlueBox;
     private BlockPos glueMinRel;
     private BlockPos glueMaxRel;
+    // Last redstone signal level seen by this assembler in the world.
+    // Edge-triggered automation compares against it: rising edge assembles,
+    // falling edge disassembles. Persisted so a lever's state is not
+    // re-interpreted as a fresh edge after a reload or a physicalize cycle.
+    private boolean redstoneSignal;
 
     // Transient alignment state while disassembling (not saved to NBT).
     private boolean disassembling;
@@ -82,6 +87,17 @@ public class PhysicsAssemblerBlockEntity extends BlockEntity {
 
     public BlockPos getPlotAnchor() {
         return this.plotAnchor;
+    }
+
+    public boolean isRedstoneSignal() {
+        return this.redstoneSignal;
+    }
+
+    public void setRedstoneSignal(boolean redstoneSignal) {
+        if (this.redstoneSignal != redstoneSignal) {
+            this.redstoneSignal = redstoneSignal;
+            this.setChanged();
+        }
     }
 
     public void setSubLevel(UUID subLevelId, BlockPos plotAnchor) {
@@ -241,6 +257,10 @@ public class PhysicsAssemblerBlockEntity extends BlockEntity {
         SubLevelAssemblyHelper.AssemblyTransform transform = new SubLevelAssemblyHelper.AssemblyTransform(
                 anchorPos, goal, rotation == Rotation.NONE ? 0 : (4 - rotation.ordinal()), rotation, level);
         BlockPos assemblerWorldPos = transform.apply(anchorPos);
+        // Sync the stored redstone signal with the surroundings at the
+        // restoration spot, so a lever that is on there is not mistaken
+        // for a fresh rising edge (which would instantly re-assemble).
+        this.setRedstoneSignal(level.hasNeighborSignal(assemblerWorldPos));
 
         // Restore the stored glue area around the restored blocks, rotated
         // together with them (the rel box is relative to the target block,
@@ -338,6 +358,7 @@ public class PhysicsAssemblerBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        tag.putBoolean("RedstoneSignal", this.redstoneSignal);
         if (this.subLevelId != null) {
             tag.putString("SubLevelId", this.subLevelId.toString());
         }
@@ -362,6 +383,7 @@ public class PhysicsAssemblerBlockEntity extends BlockEntity {
         this.hasGlueBox = false;
         this.glueMinRel = null;
         this.glueMaxRel = null;
+        this.redstoneSignal = tag.getBoolean("RedstoneSignal");
         if (tag.contains("SubLevelId")) {
             try {
                 this.subLevelId = UUID.fromString(tag.getString("SubLevelId"));
