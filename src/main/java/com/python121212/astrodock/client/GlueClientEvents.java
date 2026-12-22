@@ -76,7 +76,7 @@ public final class GlueClientEvents {
             hintTimer = 40;
             mc.player.displayClientMessage(
                     Component.translatable("astrodock.message.super_glue.click_again"), true);
-            mc.level.playSound(mc.player, pos, SoundEvents.BLOCK_SLIME_BLOCK_PLACE,
+            mc.level.playSound(mc.player, pos, SoundEvents.SLIME_BLOCK_PLACE,
                     SoundSource.BLOCKS, 0.5F, 0.85F);
             mc.player.swing(hand);
             return;
@@ -95,7 +95,7 @@ public final class GlueClientEvents {
         }
         PacketDistributor.sendToServer(new SubLevelHitPackets.GlueAreaPayload(
                 area.min(), area.max(), hand == InteractionHand.OFF_HAND ? 1 : 0));
-        mc.level.playSound(mc.player, pos, SoundEvents.BLOCK_SLIME_BLOCK_PLACE,
+        mc.level.playSound(mc.player, pos, SoundEvents.SLIME_BLOCK_PLACE,
                 SoundSource.BLOCKS, 0.5F, 0.95F);
         mc.player.swing(hand);
     }
