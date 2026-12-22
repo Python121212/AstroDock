@@ -37,13 +37,16 @@ import org.joml.Vector3d;
  *       block's hit sound plays.</li>
  *   <li>Holding left-click counts frames. Creative breaks after 5 frames;
  *       survival breaks after 5 frames plus the block's normal breaking
- *       time (with the held tool).</li>
+ *       time (with the held tool). While holding, the crack stage is shown
+ *       on the block (locally and broadcast through the server).</li>
  * </ul>
  */
 public final class PhysicsHitClientEvents {
     private static BlockPos heldTarget;
     private static int heldTicks;
     private static BlockPos lastPunchPos;
+    private static BlockPos lastCrackPos;
+    private static int lastCrackStage = -1;
 
     private PhysicsHitClientEvents() {
     }
@@ -81,25 +84,26 @@ public final class PhysicsHitClientEvents {
         if (mc.player == null || mc.level == null || mc.player.isSpectator()
                 || mc.hitResult == null || !mc.options.keyAttack.isDown()
                 || !(mc.hitResult instanceof BlockHitResult hit)) {
-            reset();
+            reset(mc);
             return;
         }
 
         BlockPos pos = hit.getBlockPos();
         ClientSubLevel subLevel = Sable.HELPER.getContainingClient(pos);
         if (subLevel == null) {
-            reset();
+            reset(mc);
             return;
         }
         BlockState state = mc.level.getBlockState(pos);
         if (state.isAir() || state.getDestroySpeed(mc.level, pos) < 0.0F) {
-            reset();
+            reset(mc);
             return;
         }
 
         if (pos.equals(heldTarget)) {
             heldTicks++;
         } else {
+            clearCrack(mc);
             heldTarget = pos.immutable();
             heldTicks = 1;
             maybeSendPunch(mc, hit);
@@ -116,10 +120,15 @@ public final class PhysicsHitClientEvents {
                     (mc.level.random.nextDouble() - 0.5) * 0.05);
         }
 
-        if (heldTicks >= breakThreshold(mc.player, state, pos)) {
+        int threshold = breakThreshold(mc.player, state, pos);
+        if (threshold != Integer.MAX_VALUE && heldTicks >= threshold) {
             PacketDistributor.sendToServer(new SubLevelHitPackets.BreakPayload(pos.immutable()));
             mc.player.swing(InteractionHand.MAIN_HAND);
+            clearCrack(mc);
             heldTicks = 0;
+        } else if (threshold != Integer.MAX_VALUE) {
+            int stage = (int) Math.floor(heldTicks * 10.0 / threshold);
+            updateCrack(mc, pos, Math.max(0, Math.min(9, stage)));
         }
     }
 
@@ -177,7 +186,44 @@ public final class PhysicsHitClientEvents {
         return 5 + (int) Math.ceil(1.0F / progress);
     }
 
-    private static void reset() {
+    // Shows the crack overlay for the held block: locally for the breaking
+    // player (the server broadcast excludes them) and via the server so
+    // other players see it too. Sable transforms the rendering of the
+    // vanilla destruction progress for sub-level blocks.
+    private static void updateCrack(Minecraft mc, BlockPos pos, int stage) {
+        if (pos.equals(lastCrackPos) && stage == lastCrackStage) {
+            return;
+        }
+        if (lastCrackPos != null && !pos.equals(lastCrackPos)) {
+            clearCrack(mc);
+        }
+        lastCrackPos = pos.immutable();
+        lastCrackStage = stage;
+        if (mc.levelRenderer != null && mc.player != null) {
+            mc.levelRenderer.destroyBlockProgress(mc.player.getId(), lastCrackPos, stage);
+        }
+        if (mc.getConnection() != null) {
+            PacketDistributor.sendToServer(new SubLevelHitPackets.CrackPayload(lastCrackPos, stage));
+        }
+    }
+
+    private static void clearCrack(Minecraft mc) {
+        if (lastCrackPos == null) {
+            return;
+        }
+        BlockPos oldPos = lastCrackPos;
+        lastCrackPos = null;
+        lastCrackStage = -1;
+        if (mc != null && mc.levelRenderer != null && mc.player != null) {
+            mc.levelRenderer.destroyBlockProgress(mc.player.getId(), oldPos, -1);
+        }
+        if (mc != null && mc.getConnection() != null) {
+            PacketDistributor.sendToServer(new SubLevelHitPackets.CrackPayload(oldPos, -1));
+        }
+    }
+
+    private static void reset(Minecraft mc) {
+        clearCrack(mc);
         heldTarget = null;
         heldTicks = 0;
         lastPunchPos = null;
