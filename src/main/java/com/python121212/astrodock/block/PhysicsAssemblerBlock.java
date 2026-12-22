@@ -17,6 +17,7 @@ import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -37,6 +38,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Rotation;
@@ -68,6 +70,8 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
     private static final double MAX_DISASSEMBLY_VELOCITY_SQUARED = 25.0; // 5 m/s
+    // (PI/2 rad/s)^2, Simulated's default disassemblyMaxAngularVelocity
+    private static final double MAX_DISASSEMBLY_ANGULAR_VELOCITY_SQUARED = 2.4674011002723395;
 
     public PhysicsAssemblerBlock(Properties properties) {
         super(properties);
@@ -156,6 +160,10 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
 
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        // Ticks the block entity so disassembly alignment can progress.
+        if (type == AstroDock.PHYSICS_ASSEMBLER_TYPE.get()) {
+            return (lvl, pos, s, be) -> ((PhysicsAssemblerBlockEntity) be).tick();
+        }
         return null;
     }
 
@@ -286,68 +294,61 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             }
         }
 
+        // Pre-checks ported from Simulated's throwDisassemblyExceptions:
+        // out of world, moving/angularly spinning too fast, too far from ground.
+        BoundingBox3dc bounds = serverSubLevel.boundingBox();
+        if (bounds.maxY() > level.getMaxBuildHeight() || bounds.minY() < level.getMinBuildHeight()) {
+            this.message(player, "astrodock.message.physics_assembler.out_of_world");
+            return;
+        }
+
         RigidBodyHandle handle = RigidBodyHandle.of(serverSubLevel);
-        if (handle != null && handle.getLinearVelocity(new Vector3d()).lengthSquared() > MAX_DISASSEMBLY_VELOCITY_SQUARED) {
+        if (handle != null
+                && (handle.getLinearVelocity(new Vector3d()).lengthSquared() > MAX_DISASSEMBLY_VELOCITY_SQUARED
+                        || handle.getAngularVelocity(new Vector3d()).lengthSquared() > MAX_DISASSEMBLY_ANGULAR_VELOCITY_SQUARED)) {
             this.message(player, "astrodock.message.physics_assembler.too_fast");
             return;
         }
 
-        LevelPlot plot = serverSubLevel.getPlot();
-        List<BlockPos> blocks = collectPlotBlocks(level, plot);
+        int chunkMinX = ((int) Math.floor(bounds.minX()) >> 4) - 1;
+        int chunkMinY = ((int) Math.floor(bounds.minY()) >> 4) - 1;
+        int chunkMinZ = ((int) Math.floor(bounds.minZ()) >> 4) - 1;
+        int chunkMaxX = ((int) Math.floor(bounds.maxX()) >> 4) + 1;
+        int chunkMaxY = ((int) Math.floor(bounds.maxY()) >> 4) + 1;
+        int chunkMaxZ = ((int) Math.floor(bounds.maxZ()) >> 4) + 1;
+        boolean nearGround = false;
+        scanSectionsLoop:
+        for (int x = chunkMinX; x <= chunkMaxX; x++) {
+            for (int z = chunkMinZ; z <= chunkMaxZ; z++) {
+                LevelChunk chunk = level.getChunk(x, z);
+                for (int y = chunkMinY; y <= chunkMaxY; y++) {
+                    int index = chunk.getSectionIndexFromSectionY(y);
+                    if (index < 0 || index >= chunk.getSectionsCount()) {
+                        continue;
+                    }
+                    if (!chunk.getSection(index).hasOnlyAir()) {
+                        nearGround = true;
+                        break scanSectionsLoop;
+                    }
+                }
+            }
+        }
+        if (!nearGround) {
+            this.message(player, "astrodock.message.physics_assembler.too_far_from_ground");
+            return;
+        }
 
-        if (blocks.isEmpty()) {
+        LevelPlot plot = serverSubLevel.getPlot();
+        if (collectPlotBlocks(level, plot).isEmpty()) {
             this.message(player, "astrodock.message.physics_assembler.no_blocks");
             return;
         }
 
-        BlockPos glueMinRel = assembler.hasGlueBox() ? assembler.getGlueMinRel() : null;
-        BlockPos glueMaxRel = assembler.hasGlueBox() ? assembler.getGlueMaxRel() : null;
-        BlockPos goal = BlockPos.containing(serverSubLevel.logicalPose().transformPosition(Vec3.atCenterOf(plotAnchor)));
-        SubLevelAssemblyHelper.AssemblyTransform transform =
-                new SubLevelAssemblyHelper.AssemblyTransform(plotAnchor, goal, 0, Rotation.NONE, level);
-
-        // The assembler was physicalized together with the block, so after the
-        // move it reappears in the world at the goal plus its offset inside
-        // the plot. (Assemblers linked from the world, from older saves,
-        // never left the clicked position.)
-        BlockPos assemblerWorldPos = Sable.HELPER.getContaining(level, pos) == serverSubLevel
-                ? goal.offset(pos.subtract(plotAnchor))
-                : pos;
-
-        SubLevelAssemblyHelper.moveBlocks(level, transform, blocks);
-        SubLevelAssemblyHelper.moveTrackingPoints(level, plot.getBoundingBox(), null, transform);
-        try {
-            container.removeSubLevel(serverSubLevel, SubLevelRemovalReason.REMOVED);
-        } catch (Exception e) {
-            // The sub-level may already have been removed by the move; only
-            // report it if it is actually still around afterwards (below).
-            AstroDock.LOGGER.error("[astrodock-disassemble] removeSubLevel failed for {}: {}",
-                    subLevelId, e.toString());
-        }
-        if (subLevelId != null && container.getSubLevel(subLevelId) != null) {
-            List<BlockPos> remaining = collectPlotBlocks(level, plot);
-            AstroDock.LOGGER.error(
-                    "[astrodock-disassemble] sub-level {} still exists after disassembly with {} block(s) left in the plot: {}",
-                    subLevelId, remaining.size(), remaining);
-        }
-        AstroDock.LOGGER.info("[astrodock-disassemble] moved {} block(s) out of sub-level {}",
-                blocks.size(), subLevelId);
-
-        assembler.clearSubLevel();
-        BlockState worldAssemblerState = level.getBlockState(assemblerWorldPos);
-        if (worldAssemblerState.is(AstroDock.PHYSICS_ASSEMBLER.get())) {
-            if (level.getBlockEntity(assemblerWorldPos) instanceof PhysicsAssemblerBlockEntity worldAssembler) {
-                worldAssembler.clearSubLevel();
-            }
-            level.setBlock(assemblerWorldPos, worldAssemblerState.setValue(POWERED, false), Block.UPDATE_ALL);
-        }
-        if (glueMinRel != null && glueMaxRel != null) {
-            GlueData.Area restored = new GlueData.Area(goal.offset(glueMinRel), goal.offset(glueMaxRel));
-            GlueData.get(level).addArea(restored);
-            AstroDock.LOGGER.debug("[astrodock-glue] restored glue box {} at goal {}", restored, goal);
-        }
-        level.playSound(null, assemblerWorldPos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
-        this.message(player, "astrodock.message.physics_assembler.disassembled", blocks.size());
+        // Persist the resolved link (also repairs a stale/missing one), then
+        // let the block entity align the body before placing it back.
+        assembler.setSubLevel(subLevelId, plotAnchor);
+        assembler.startDisassembling(level, serverSubLevel, player.getUUID());
+        level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
     }
 
     /**
@@ -356,7 +357,7 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
      * the per-chunk bounding boxes, which can be stale: a missed block would
      * stay behind in the plot and remain physicalized after disassembly.
      */
-    private static List<BlockPos> collectPlotBlocks(ServerLevel level, LevelPlot plot) {
+    public static List<BlockPos> collectPlotBlocks(ServerLevel level, LevelPlot plot) {
         Map<ChunkPos, PlotChunkHolder> holders = new LinkedHashMap<>();
         for (PlotChunkHolder holder : plot.getLoadedChunks()) {
             if (holder != null && holder.getPos() != null) {

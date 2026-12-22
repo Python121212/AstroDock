@@ -19,5 +19,8 @@
   "astrodock.message.physics_assembler.failed": "Physics assembly failed",
   "astrodock.message.physics_assembler.no_sub_level": "No sub-level is linked to this assembler",
   "astrodock.message.physics_assembler.sub_level_not_found": "Linked sub-level was not found",
-  "astrodock.message.physics_assembler.too_fast": "Too fast to disassemble - let it come to rest first"
+  "astrodock.message.physics_assembler.too_fast": "Too fast to disassemble - let it come to rest first",
+  "astrodock.message.physics_assembler.out_of_world": "Too far out of the world to disassemble",
+  "astrodock.message.physics_assembler.too_far_from_ground": "Too far from the ground to disassemble - try near the ground",
+  "astrodock.message.physics_assembler.could_not_align": "Could not align the body to disassemble"
 }
