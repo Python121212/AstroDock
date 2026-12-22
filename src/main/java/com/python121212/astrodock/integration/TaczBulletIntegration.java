@@ -1,5 +1,6 @@
 package com.python121212.astrodock.integration;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -39,15 +40,19 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelTickEvent;
 
-import com.tacz.guns.entity.EntityKineticBullet;
 
 /**
  * Optional TaCZ (Timeless and Classics Zero, official NeoForge 1.21.1)
  * integration: bullets can push and eventually break physicalized blocks.
  *
  * <p>This class is only loaded when the {@code tacz} mod is present
- * (guarded in {@link AstroDock}), so environments without TaCZ pay nothing
- * and never touch TaCZ classes. It is the only class referencing TaCZ.</p>
+ * (guarded in {@link AstroDock}), so environments without TaCZ pay nothing.
+ * It deliberately has no compile-time TaCZ dependency: the bullet entity
+ * class and its damage method are looked up reflectively, which keeps the
+ * build free of external mod repositories and makes the integration even
+ * lighter. Only {@code EntityKineticBullet#getDamage(Vec3)} is invoked
+ * reflectively (verified against the official 1.21.1 sources); everything
+ * else uses vanilla Entity/Projectile APIs.</p>
  *
  * <p>How hits are detected: TaCZ bullets raycast world blocks only, and
  * physicalized blocks live in sub-level plot space, so a bullet would
@@ -68,15 +73,49 @@ public class TaczBulletIntegration {
     private static final double PUSH_MIN = 0.10;
     private static final double PUSH_MAX = 1.0;
 
+    // TaCZ's bullet entity class and its public getDamage(Vec3) method,
+    // resolved reflectively (this class is only loaded when TaCZ exists).
+    private static final Class<?> BULLET_CLASS;
+    private static final Method GET_DAMAGE_METHOD;
+    static {
+        Class<?> bulletClass = null;
+        Method getDamage = null;
+        try {
+            bulletClass = Class.forName("com.tacz.guns.entity.EntityKineticBullet");
+            getDamage = bulletClass.getMethod("getDamage", Vec3.class);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            AstroDock.LOGGER.warn("[astrodock-tacz] EntityKineticBullet not accessible, integration disabled: {}", e.toString());
+        }
+        BULLET_CLASS = bulletClass;
+        GET_DAMAGE_METHOD = getDamage;
+    }
+    private static final float FALLBACK_DAMAGE = 6.0F;
+
+    private static boolean isTaczBullet(Entity entity) {
+        return BULLET_CLASS != null && BULLET_CLASS.isInstance(entity);
+    }
+
+    private static float bulletDamage(Entity bullet, Vec3 hitPoint) {
+        if (GET_DAMAGE_METHOD == null) {
+            return FALLBACK_DAMAGE;
+        }
+        try {
+            Object result = GET_DAMAGE_METHOD.invoke(bullet, hitPoint);
+            return result instanceof Number number ? number.floatValue() : FALLBACK_DAMAGE;
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return FALLBACK_DAMAGE;
+        }
+    }
+
     // Live bullets -> position at the end of the previous tick (server only).
-    private final Map<EntityKineticBullet, Vec3> lastPositions = new IdentityHashMap<>();
+    private final Map<Entity, Vec3> lastPositions = new IdentityHashMap<>();
     // Accumulated bullet damage per plot block, keyed by dimension + position.
     private final Map<String, Float> blockDamage = new HashMap<>();
 
     @SubscribeEvent
     public void onEntityJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof EntityKineticBullet bullet) {
-            this.lastPositions.put(bullet, bullet.position());
+        if (event.getLevel() instanceof ServerLevel && isTaczBullet(event.getEntity())) {
+            this.lastPositions.put(event.getEntity(), event.getEntity().position());
         }
     }
 
@@ -97,7 +136,7 @@ public class TaczBulletIntegration {
         boolean hasSubLevels = container != null && !container.getAllSubLevels().isEmpty();
 
         // Snapshot: processing may discard bullets and mutate the map.
-        for (EntityKineticBullet bullet : new ArrayList<>(this.lastPositions.keySet())) {
+        for (Entity bullet : new ArrayList<>(this.lastPositions.keySet())) {
             Vec3 start = this.lastPositions.get(bullet);
             if (start == null || bullet.level() != level || !bullet.isAlive()) {
                 this.lastPositions.remove(bullet);
@@ -119,7 +158,7 @@ public class TaczBulletIntegration {
     }
 
     private void processBullet(ServerLevel level, ServerSubLevelContainer container,
-            EntityKineticBullet bullet, Vec3 start, Vec3 end) {
+            Entity bullet, Vec3 start, Vec3 end) {
         double segMinX = Math.min(start.x, end.x) - 0.5;
         double segMinY = Math.min(start.y, end.y) - 0.5;
         double segMinZ = Math.min(start.z, end.z) - 0.5;
@@ -165,7 +204,7 @@ public class TaczBulletIntegration {
 
         BlockPos plotPos = bestHit.getBlockPos().immutable();
         BlockState state = level.getBlockState(plotPos);
-        float damage = Math.max(0.0F, bullet.getDamage(bestWorldHit));
+        float damage = Math.max(0.0F, bulletDamage(bullet, bestWorldHit));
         String damageKey = level.dimension().location() + "@" + plotPos.asLong();
         if (state.isAir()) {
             this.blockDamage.remove(damageKey);
@@ -178,7 +217,7 @@ public class TaczBulletIntegration {
         bullet.discard();
     }
 
-    private void applyPush(ServerLevel level, ServerSubLevelContainer container, EntityKineticBullet bullet,
+    private void applyPush(ServerLevel level, ServerSubLevelContainer container, Entity bullet,
             ServerSubLevel subLevel, BlockHitResult hit, float damage) {
         Pose3d pose = subLevel.logicalPose();
         Vector3d localHit = new Vector3d(hit.getLocation().x, hit.getLocation().y, hit.getLocation().z);
@@ -207,7 +246,7 @@ public class TaczBulletIntegration {
         container.physicsSystem().getPipeline().applyImpulse(subLevel, localHit, impulse);
     }
 
-    private void applyDamage(ServerLevel level, ServerSubLevelContainer container, EntityKineticBullet bullet,
+    private void applyDamage(ServerLevel level, ServerSubLevelContainer container, Entity bullet,
             ServerSubLevel subLevel, BlockPos plotPos, BlockState state, float damage, String damageKey) {
         float hardness = state.getDestroySpeed(level, plotPos);
         if (hardness < 0.0F) {
@@ -224,7 +263,7 @@ public class TaczBulletIntegration {
         this.blockDamage.remove(damageKey);
 
         Vec3 worldCenter = subLevel.logicalPose().transformPosition(Vec3.atCenterOf(plotPos));
-        Entity owner = bullet.getOwner();
+        Entity owner = bullet instanceof net.minecraft.world.entity.projectile.Projectile projectile ? projectile.getOwner() : null;
         SoundType soundType = state.getSoundType(level, plotPos, owner);
         level.sendParticles(
                 new BlockParticleOption(ParticleTypes.BLOCK, state),
