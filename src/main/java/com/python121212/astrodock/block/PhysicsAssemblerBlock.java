@@ -31,6 +31,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -314,9 +315,20 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         SubLevelAssemblyHelper.moveTrackingPoints(level, plot.getBoundingBox(), null, transform);
         try {
             container.removeSubLevel(serverSubLevel, SubLevelRemovalReason.REMOVED);
-        } catch (Exception ignored) {
-            // The sub-level may already have been removed by the move; nothing else to do.
+        } catch (Exception e) {
+            // The sub-level may already have been removed by the move; only
+            // report it if it is actually still around afterwards (below).
+            AstroDock.LOGGER.error("[astrodock-disassemble] removeSubLevel failed for {}: {}",
+                    assembler.getSubLevelId(), e.toString());
         }
+        if (assembler.getSubLevelId() != null && container.getSubLevel(assembler.getSubLevelId()) != null) {
+            List<BlockPos> remaining = collectPlotBlocks(level, plot);
+            AstroDock.LOGGER.error(
+                    "[astrodock-disassemble] sub-level {} still exists after disassembly with {} block(s) left in the plot: {}",
+                    assembler.getSubLevelId(), remaining.size(), remaining);
+        }
+        AstroDock.LOGGER.info("[astrodock-disassemble] moved {} block(s) out of sub-level {}",
+                blocks.size(), assembler.getSubLevelId());
 
         assembler.clearSubLevel();
         BlockState worldAssemblerState = level.getBlockState(assemblerWorldPos);
@@ -333,6 +345,43 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         }
         level.playSound(null, assemblerWorldPos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
         this.message(player, "astrodock.message.physics_assembler.disassembled", blocks.size());
+    }
+
+    /**
+     * Every non-air block in the sub-level's plot. Scans the full height of
+     * every loaded plot chunk (plus the centre chunk) instead of trusting
+     * the per-chunk bounding boxes, which can be stale: a missed block would
+     * stay behind in the plot and remain physicalized after disassembly.
+     */
+    private static List<BlockPos> collectPlotBlocks(ServerLevel level, LevelPlot plot) {
+        Map<ChunkPos, PlotChunkHolder> holders = new LinkedHashMap<>();
+        for (PlotChunkHolder holder : plot.getLoadedChunks()) {
+            if (holder != null && holder.getPos() != null) {
+                holders.put(holder.getPos(), holder);
+            }
+        }
+        PlotChunkHolder center = plot.getChunkHolder(plot.toLocal(plot.getCenterChunk()));
+        if (center != null && center.getPos() != null) {
+            holders.put(center.getPos(), center);
+        }
+        List<BlockPos> blocks = new ArrayList<>();
+        int minY = level.getMinBuildHeight();
+        int maxY = level.getMaxBuildHeight();
+        for (PlotChunkHolder holder : holders.values()) {
+            int baseX = holder.getPos().getMinBlockX();
+            int baseZ = holder.getPos().getMinBlockZ();
+            for (int x = 0; x < 16; x++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int y = minY; y < maxY; y++) {
+                        BlockPos plotPos = new BlockPos(baseX + x, y, baseZ + z);
+                        if (!level.getBlockState(plotPos).isAir()) {
+                            blocks.add(plotPos);
+                        }
+                    }
+                }
+            }
+        }
+        return blocks;
     }
 
     private void message(Player player, String key, Object... args) {
