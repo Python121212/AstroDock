@@ -29,7 +29,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -38,7 +37,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.level.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 
 /**
@@ -181,10 +180,11 @@ public class TaczBulletIntegration {
             Pose3d pose = subLevel.logicalPose();
             Vector3d localStart = pose.transformPositionInverse(new Vector3d(start.x, start.y, start.z));
             Vector3d localEnd = pose.transformPositionInverse(new Vector3d(end.x, end.y, end.z));
-            BlockHitResult hit = level.clip(new ClipContext(
+            BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(
                     new Vec3(localStart.x, localStart.y, localStart.z),
                     new Vec3(localEnd.x, localEnd.y, localEnd.z),
-                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, null));
             if (hit.getType() == HitResult.Type.MISS) {
                 continue;
             }
