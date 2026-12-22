@@ -1,5 +1,6 @@
 package com.python121212.astrodock.glue;
 
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,6 +26,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.LevelResource;
 
 /**
  * Server-side persistent storage for Super Glue areas.
@@ -106,7 +108,7 @@ public final class GlueData {
     public static GlueData get(ServerLevel level) {
         ResourceLocation dimension = level.dimension().location();
         return BY_DIMENSION.computeIfAbsent(dimension,
-                key -> new GlueData(level.getWorldDirectory().resolve("astrodock_glue.dat")));
+                key -> new GlueData(level.getWorldPath(LevelResource.ROOT).resolve("astrodock_glue.dat")));
     }
 
     public static boolean isValidSize(Area area) {
@@ -257,8 +259,8 @@ public final class GlueData {
         if (!Files.isRegularFile(this.file)) {
             return;
         }
-        try {
-            CompoundTag tag = NbtIo.read(this.file, NbtAccounter.unlimitedHeap());
+        try (DataInputStream in = new DataInputStream(Files.newInputStream(this.file))) {
+            CompoundTag tag = NbtIo.read(in, NbtAccounter.unlimitedHeap());
             if (tag == null || !tag.contains("Areas")) {
                 return;
             }

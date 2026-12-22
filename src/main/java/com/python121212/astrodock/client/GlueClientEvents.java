@@ -14,7 +14,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -163,10 +162,10 @@ public final class GlueClientEvents {
     private static void drawBox(PoseStack pose, VertexConsumer consumer, GlueData.Area area,
             float red, float green, float blue, float alpha) {
         double expand = 0.002;
-        Vec3 min = new Vec3(area.min().getX() - expand, area.min().getY() - expand, area.min().getZ() - expand);
-        Vec3 max = new Vec3(area.max().getX() + 1.0 + expand, area.max().getY() + 1.0 + expand,
-                area.max().getZ() + 1.0 + expand);
-        net.minecraft.client.renderer.LevelRenderer.renderLineBox(pose, consumer, min, max, red, green, blue, alpha);
+        net.minecraft.client.renderer.LevelRenderer.renderLineBox(pose, consumer,
+                area.min().getX() - expand, area.min().getY() - expand, area.min().getZ() - expand,
+                area.max().getX() + 1.0 + expand, area.max().getY() + 1.0 + expand, area.max().getZ() + 1.0 + expand,
+                red, green, blue, alpha);
     }
 
     private static InteractionHand glueHand(Minecraft mc) {
