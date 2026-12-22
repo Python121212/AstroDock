@@ -1,21 +1,28 @@
 package com.python121212.astrodock.client;
 
+import com.python121212.astrodock.AstroDock;
 import com.python121212.astrodock.network.SubLevelHitPackets;
 
 import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.companion.math.JOMLConversion;
+import dev.ryanhcode.sable.index.SableAttributes;
+import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.joml.Vector3d;
 
 /**
  * Client-side hitting for physicalized (sub-level) blocks:
@@ -24,9 +31,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *   <li>Vanilla block breaking is cancelled for blocks inside a sub-level
  *       (otherwise creative would break them instantly and survival would
  *       mine them with vanilla timing, which is not what we want).</li>
- *   <li>The first click on a block sends a punch to the server (in world
- *       space; the server converts it): the block moves, debris flies and
- *       the block's hit sound plays.</li>
+ *   <li>The first click on a block sends a punch to the server, computed
+ *       exactly like Sable's own ClientSubLevelPunchHelper (minus its
+ *       creative suppression): the block moves, debris flies and the
+ *       block's hit sound plays.</li>
  *   <li>Holding left-click counts frames. Creative breaks after 5 frames;
  *       survival breaks after 5 frames plus the block's normal breaking
  *       time (with the held tool).</li>
@@ -120,14 +128,41 @@ public final class PhysicsHitClientEvents {
         if (pos.equals(lastPunchPos)) {
             return;
         }
+        LocalPlayer player = mc.player;
+        Level level = mc.level;
+        if (player.blockActionRestricted(level, pos, mc.gameMode.getPlayerMode())
+                || player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem())) {
+            return;
+        }
         lastPunchPos = pos;
-        // Send the hit point and direction in world space; the server
-        // converts them with its authoritative sub-level pose.
-        PacketDistributor.sendToServer(new SubLevelHitPackets.PunchPayload(
-                pos,
-                hit.getLocation(),
-                mc.player.getLookAngle()));
-        mc.player.swing(InteractionHand.MAIN_HAND);
+
+        // Mirrors Sable's ClientSubLevelPunchHelper (without its creative
+        // suppression: we always want the punch; breaking is separate).
+        final Vector3d hitPosition = JOMLConversion.toJOML(hit.getLocation());
+        final Vector3d hitDirection = JOMLConversion.toJOML(player.getLookAngle());
+        final SubLevel targetSubLevel = Sable.HELPER.getContaining(level, hitPosition);
+        final SubLevel trackingSubLevel = ((EntityMovementExtension) player).sable$getTrackingSubLevel();
+        if (targetSubLevel == trackingSubLevel) {
+            AstroDock.LOGGER.info("[astrodock-punch] client skipped: punching own sub-level");
+            return;
+        }
+        if (targetSubLevel != null) {
+            targetSubLevel.lastPose().transformPosition(hitPosition);
+            hitPosition.sub(targetSubLevel.lastPose().position());
+        }
+        if (trackingSubLevel != null) {
+            trackingSubLevel.lastPose().transformNormalInverse(hitDirection);
+        }
+        final int customCooldown = SableAttributes.getPushCooldownTicks(player);
+        if (customCooldown > 0) {
+            player.getCooldowns().addCooldown(player.getMainHandItem().getItem(), customCooldown);
+        }
+        PacketDistributor.sendToServer(new SubLevelHitPackets.PunchPayload(pos,
+                new Vec3(hitPosition.x, hitPosition.y, hitPosition.z),
+                new Vec3(hitDirection.x, hitDirection.y, hitDirection.z)));
+        AstroDock.LOGGER.info("[astrodock-punch] client send pos={} target={} tracking={}",
+                pos, targetSubLevel != null, trackingSubLevel != null);
+        player.swing(InteractionHand.MAIN_HAND);
     }
 
     private static int breakThreshold(LocalPlayer player, BlockState state, BlockPos pos) {
