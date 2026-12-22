@@ -25,6 +25,10 @@ public class Config {
             .comment("Whether TaCZ bullets can push and break physicalized blocks (only active when TaCZ is installed)")
             .define("taczIntegrationEnabled", true);
 
+    public static final ModConfigSpec.DoubleValue THRUSTER_STRENGTH = BUILDER
+            .comment("Multiplier for thruster/engine thrust (1.0 = thruster 6 m/s^2, engine 24 m/s^2 at full redstone signal)")
+            .defineInRange("thrusterStrength", 1.0, 0.0, 10.0);
+
     public static final ModConfigSpec.IntValue MAGIC_NUMBER = BUILDER
             .comment("A magic number")
             .defineInRange("magicNumber", 42, 0, Integer.MAX_VALUE);

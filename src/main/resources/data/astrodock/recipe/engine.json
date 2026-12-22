@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "T": {
+      "item": "astrodock:thruster"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "pattern": [
+    "III",
+    "ITI",
+    "IRI"
+  ],
+  "result": {
+    "id": "astrodock:engine",
+    "count": 1
+  }
+}

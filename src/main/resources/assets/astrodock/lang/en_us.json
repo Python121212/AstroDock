@@ -8,6 +8,8 @@
   "astrodock.configuration.magicNumberIntroduction": "Magic Number Text",
   "astrodock.configuration.magicNumber": "Magic Number",
   "block.astrodock.physics_assembler": "Physics Assembler",
+  "block.astrodock.thruster": "Thruster",
+  "block.astrodock.engine": "Engine",
   "item.astrodock.super_glue": "Super Glue",
   "astrodock.message.super_glue.click_again": "Click again to confirm (Shift+right-click to cancel)",
   "astrodock.message.super_glue.too_far": "The glue area corners are too far apart (keep under 24 blocks)",
