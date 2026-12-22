@@ -108,7 +108,8 @@ public final class GlueData {
     public static GlueData get(ServerLevel level) {
         ResourceLocation dimension = level.dimension().location();
         return BY_DIMENSION.computeIfAbsent(dimension,
-                key -> new GlueData(level.getWorldPath(LevelResource.ROOT).resolve("astrodock_glue.dat")));
+                key -> new GlueData(level.getServer().getWorldPath(LevelResource.ROOT)
+                        .resolve("astrodock_glue_" + key.toString().replace(':', '_').replace('/', '_') + ".dat")));
     }
 
     public static boolean isValidSize(Area area) {
