@@ -12,6 +12,7 @@ import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.InteractionHand;
@@ -39,6 +40,9 @@ import org.joml.Vector3d;
  *       survival breaks after 5 frames plus the block's normal breaking
  *       time (with the held tool). While holding, the crack stage is shown
  *       on the block (locally and broadcast through the server).</li>
+ *   <li>While holding a TaCZ gun in the main hand, none of the above
+ *       fires: left-click is shooting, and bullets push/break blocks
+ *       server-side via the TaCZ integration instead.</li>
  * </ul>
  */
 public final class PhysicsHitClientEvents {
@@ -84,6 +88,14 @@ public final class PhysicsHitClientEvents {
         if (mc.player == null || mc.level == null || mc.player.isSpectator()
                 || mc.hitResult == null || !mc.options.keyAttack.isDown()
                 || !(mc.hitResult instanceof BlockHitResult hit)) {
+            reset(mc);
+            return;
+        }
+
+        // Holding a TaCZ gun: shooting must not count as punching/holding.
+        // Bullet push/break is handled server-side by the TaCZ integration;
+        // the punch and hold-break paths stay out of the way entirely.
+        if (isHoldingTaczGun(mc.player)) {
             reset(mc);
             return;
         }
@@ -142,6 +154,9 @@ public final class PhysicsHitClientEvents {
             return;
         }
         LocalPlayer player = mc.player;
+        if (isHoldingTaczGun(player)) {
+            return;
+        }
         Level level = mc.level;
         if (player.blockActionRestricted(level, pos, mc.gameMode.getPlayerMode())
                 || player.getCooldowns().isOnCooldown(player.getMainHandItem().getItem())) {
@@ -176,6 +191,27 @@ public final class PhysicsHitClientEvents {
         AstroDock.LOGGER.info("[astrodock-punch] client send pos={} target={} tracking={}",
                 pos, targetSubLevel != null, trackingSubLevel != null);
         player.swing(InteractionHand.MAIN_HAND);
+    }
+
+    /**
+     * Whether the player holds a TaCZ gun in the main hand. Detected
+     * without a compile-time TaCZ dependency: TaCZ items live in the
+     * {@code tacz} namespace and its item classes under
+     * {@code com.tacz.guns.item}. While a gun is held, left-click belongs
+     * to shooting, so punch/hold-break (including their crack/debris
+     * feedback) must not fire at all.
+     */
+    private static boolean isHoldingTaczGun(LocalPlayer player) {
+        var stack = player.getMainHandItem();
+        if (stack.isEmpty()) {
+            return false;
+        }
+        var item = stack.getItem();
+        var id = BuiltInRegistries.ITEM.getKey(item);
+        if (id != null && "tacz".equals(id.getNamespace())) {
+            return true;
+        }
+        return item.getClass().getName().startsWith("com.tacz.guns.item.");
     }
 
     private static int breakThreshold(LocalPlayer player, BlockState state, BlockPos pos) {
