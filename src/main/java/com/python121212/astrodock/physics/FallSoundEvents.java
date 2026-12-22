@@ -110,8 +110,10 @@ public final class FallSoundEvents {
         }
         double massFactor = clamp(0.65 + Math.log10(Math.max(1.0, mass)) * 0.35, 0.65, 1.8);
         double tumbleFactor = clamp(angular * 0.08, 0.0, 0.5);
-        double volume = clamp((0.25 + fallSpeed * 0.10 + totalSpeed * 0.05) * massFactor + tumbleFactor * 0.3,
-                0.2, 2.0);
+        // Base and coefficients raised ~1.5x (and cap 2.0 -> 3.0) so even
+        // small drops are clearly audible, per user feedback.
+        double volume = clamp((0.45 + fallSpeed * 0.14 + totalSpeed * 0.07) * massFactor + tumbleFactor * 0.4,
+                0.35, 3.0);
         double pitch = clamp(1.05 - (massFactor - 0.65) * 0.18 - fallSpeed * 0.008 + angular * 0.03,
                 0.55, 1.35);
 
