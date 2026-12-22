@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.python121212.astrodock.block.PhysicsAssemblerBlock;
 import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
+import com.python121212.astrodock.integration.TaczBulletIntegration;
 import com.python121212.astrodock.item.SuperGlueItem;
 import com.python121212.astrodock.network.SubLevelHitPackets;
 import com.python121212.astrodock.physics.FallSoundEvents;
@@ -88,6 +89,14 @@ public class AstroDock {
 
         // Landing/thud sounds whose volume follows speed, tumbling and mass
         NeoForge.EVENT_BUS.addListener(FallSoundEvents::onServerTick);
+
+        // Optional TaCZ integration (official NeoForge 1.21.1). The
+        // integration class is only loaded when TaCZ is present, so
+        // environments without it pay nothing for the feature.
+        if (net.neoforged.fml.ModList.get().isLoaded("tacz")) {
+            NeoForge.EVENT_BUS.register(new TaczBulletIntegration());
+            LOGGER.info("TaCZ detected: bullet vs physicalized blocks integration enabled");
+        }
 
         // Register the Deferred Register to the mod event bus so blocks get registered
         BLOCKS.register(modEventBus);
