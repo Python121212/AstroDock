@@ -3,7 +3,6 @@ package com.python121212.astrodock.client;
 import com.python121212.astrodock.network.SubLevelHitPackets;
 
 import dev.ryanhcode.sable.Sable;
-import dev.ryanhcode.sable.companion.math.JOMLConversion;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -17,7 +16,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.joml.Vector3d;
 
 /**
  * Client-side hitting for physicalized (sub-level) blocks:
@@ -26,8 +24,9 @@ import org.joml.Vector3d;
  *   <li>Vanilla block breaking is cancelled for blocks inside a sub-level
  *       (otherwise creative would break them instantly and survival would
  *       mine them with vanilla timing, which is not what we want).</li>
- *   <li>The first click on a block sends a punch to the server: the block
- *       moves, debris flies and the block's hit sound plays.</li>
+ *   <li>The first click on a block sends a punch to the server (in world
+ *       space; the server converts it): the block moves, debris flies and
+ *       the block's hit sound plays.</li>
  *   <li>Holding left-click counts frames. Creative breaks after 5 frames;
  *       survival breaks after 5 frames plus the block's normal breaking
  *       time (with the held tool).</li>
@@ -36,6 +35,7 @@ import org.joml.Vector3d;
 public final class PhysicsHitClientEvents {
     private static BlockPos heldTarget;
     private static int heldTicks;
+    private static BlockPos lastPunchPos;
 
     private PhysicsHitClientEvents() {
     }
@@ -56,6 +56,16 @@ public final class PhysicsHitClientEvents {
             return;
         }
         event.setCanceled(true);
+
+        // Punch right on the press. While the button stays held, START
+        // keeps refiring (destruction never starts), so lastPunchPos
+        // guards against sending a punch every tick for the same block.
+        if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(pos)) {
+                maybeSendPunch(mc, hit);
+            }
+        }
     }
 
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -84,7 +94,7 @@ public final class PhysicsHitClientEvents {
         } else {
             heldTarget = pos.immutable();
             heldTicks = 1;
-            sendPunch(mc, hit, subLevel);
+            maybeSendPunch(mc, hit);
         }
 
         // Small debris while holding, as mining feedback.
@@ -105,12 +115,17 @@ public final class PhysicsHitClientEvents {
         }
     }
 
-    private static void sendPunch(Minecraft mc, BlockHitResult hit, ClientSubLevel subLevel) {
-        Vector3d local = JOMLConversion.toJOML(hit.getLocation());
-        subLevel.lastPose().transformPositionInverse(local);
+    private static void maybeSendPunch(Minecraft mc, BlockHitResult hit) {
+        BlockPos pos = hit.getBlockPos().immutable();
+        if (pos.equals(lastPunchPos)) {
+            return;
+        }
+        lastPunchPos = pos;
+        // Send the hit point and direction in world space; the server
+        // converts them with its authoritative sub-level pose.
         PacketDistributor.sendToServer(new SubLevelHitPackets.PunchPayload(
-                hit.getBlockPos().immutable(),
-                new Vec3(local.x, local.y, local.z),
+                pos,
+                hit.getLocation(),
                 mc.player.getLookAngle()));
         mc.player.swing(InteractionHand.MAIN_HAND);
     }
@@ -130,5 +145,6 @@ public final class PhysicsHitClientEvents {
     private static void reset() {
         heldTarget = null;
         heldTicks = 0;
+        lastPunchPos = null;
     }
 }
