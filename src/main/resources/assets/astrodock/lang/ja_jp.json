@@ -1,7 +1,10 @@
 {
   "itemGroup.astrodock": "AstroDock",
   "block.astrodock.physics_assembler": "フィジクス・アセンブラー（物理組み立て機）",
-  "astrodock.message.physics_assembler.assembled": "アセンブラーと1個のブロックを物理サブレベルにしました",
+  "item.astrodock.super_glue": "スーパーグルー",
+  "astrodock.message.super_glue.too_far": "接着範囲の角同士が遠すぎます（24ブロック未満にしてください）",
+  "astrodock.message.super_glue.too_big": "接着範囲が大きすぎます（最大7000ブロックまでです）",
+  "astrodock.message.physics_assembler.assembled": "アセンブラーと%s個のブロックを物理サブレベルにしました",
   "astrodock.message.physics_assembler.disassembled": "アセンブラーとブロックをワールドに戻しました",
   "astrodock.message.physics_assembler.no_target": "まずフィジクス・アセンブラーの吸盤側（どの方向でも）に1個ブロックを置いてください",
   "astrodock.message.physics_assembler.no_blocks": "組み立てるブロックがありません",

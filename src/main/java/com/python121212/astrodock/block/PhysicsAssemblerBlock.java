@@ -7,6 +7,7 @@ import org.joml.Vector3d;
 
 import com.python121212.astrodock.AstroDock;
 import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
+import com.python121212.astrodock.glue.GlueData;
 
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
@@ -183,15 +184,25 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             return;
         }
 
-        // The assembler itself is physicalized together with the target block.
-        List<BlockPos> blocks = List.of(target, pos.immutable());
-        BoundingBox3i bounds = new BoundingBox3i(
-                Math.min(pos.getX(), target.getX()) - 1,
-                Math.min(pos.getY(), target.getY()) - 1,
-                Math.min(pos.getZ(), target.getZ()) - 1,
-                Math.max(pos.getX(), target.getX()) + 2,
-                Math.max(pos.getY(), target.getY()) + 2,
-                Math.max(pos.getZ(), target.getZ()) + 2);
+        // Blocks glued together with Super Glue are physicalized as one piece.
+        GlueData glueData = GlueData.get(level);
+        List<GlueData.Area> glueAreas = glueData.collectMergedAreas(target);
+        List<BlockPos> groupBlocks = glueData.collectGroupBlocks(level, target);
+
+        // The assembler itself is physicalized together with the target group.
+        List<BlockPos> blocks = new ArrayList<>(groupBlocks);
+        blocks.add(pos.immutable());
+        int minX = pos.getX(), minY = pos.getY(), minZ = pos.getZ();
+        int maxX = pos.getX(), maxY = pos.getY(), maxZ = pos.getZ();
+        for (BlockPos block : blocks) {
+            minX = Math.min(minX, block.getX());
+            minY = Math.min(minY, block.getY());
+            minZ = Math.min(minZ, block.getZ());
+            maxX = Math.max(maxX, block.getX());
+            maxY = Math.max(maxY, block.getY());
+            maxZ = Math.max(maxZ, block.getZ());
+        }
+        BoundingBox3i bounds = new BoundingBox3i(minX - 1, minY - 1, minZ - 1, maxX + 2, maxY + 2, maxZ + 2);
 
         ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, target, blocks, bounds);
         if (subLevel == null || subLevel.getMassTracker().isInvalid()) {
@@ -207,10 +218,17 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         BlockPos plotAssemblerPos = plotAnchor.offset(pos.subtract(target));
         if (level.getBlockEntity(plotAssemblerPos) instanceof PhysicsAssemblerBlockEntity plotAssembler) {
             plotAssembler.setSubLevel(subLevel.getUniqueId(), plotAnchor);
+            if (!glueAreas.isEmpty()) {
+                GlueData.Area union = GlueData.unionBox(glueAreas);
+                if (union != null) {
+                    plotAssembler.setGlueBox(union.min().subtract(plotAnchor), union.max().subtract(plotAnchor));
+                }
+                glueData.removeAreas(glueAreas);
+            }
         }
         level.setBlock(plotAssemblerPos, state.setValue(POWERED, true), Block.UPDATE_ALL);
         level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
-        this.message(player, "astrodock.message.physics_assembler.assembled", 1);
+        this.message(player, "astrodock.message.physics_assembler.assembled", groupBlocks.size());
     }
 
     private void disassemble(ServerLevel level, BlockState state, BlockPos pos, Player player, PhysicsAssemblerBlockEntity assembler) {
@@ -268,6 +286,8 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         }
 
         BlockPos plotAnchor = assembler.getPlotAnchor();
+        BlockPos glueMinRel = assembler.hasGlueBox() ? assembler.getGlueMinRel() : null;
+        BlockPos glueMaxRel = assembler.hasGlueBox() ? assembler.getGlueMaxRel() : null;
         BlockPos goal = BlockPos.containing(serverSubLevel.logicalPose().transformPosition(Vec3.atCenterOf(plotAnchor)));
         SubLevelAssemblyHelper.AssemblyTransform transform =
                 new SubLevelAssemblyHelper.AssemblyTransform(plotAnchor, goal, 0, Rotation.NONE, level);
@@ -295,6 +315,9 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
                 worldAssembler.clearSubLevel();
             }
             level.setBlock(assemblerWorldPos, worldAssemblerState.setValue(POWERED, false), Block.UPDATE_ALL);
+        }
+        if (glueMinRel != null && glueMaxRel != null) {
+            GlueData.get(level).addArea(new GlueData.Area(goal.offset(glueMinRel), goal.offset(glueMaxRel)));
         }
         level.playSound(null, assemblerWorldPos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
         this.message(player, "astrodock.message.physics_assembler.disassembled", blocks.size());

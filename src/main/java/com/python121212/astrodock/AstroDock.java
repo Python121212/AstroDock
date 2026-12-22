@@ -9,6 +9,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -18,6 +19,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import com.python121212.astrodock.block.PhysicsAssemblerBlock;
 import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
+import com.python121212.astrodock.item.SuperGlueItem;
 import com.python121212.astrodock.network.SubLevelHitPackets;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -53,6 +55,9 @@ public class AstroDock {
     public static final DeferredBlock<PhysicsAssemblerBlock> PHYSICS_ASSEMBLER = BLOCKS.registerBlock("physics_assembler",
             properties -> new PhysicsAssemblerBlock(properties.mapColor(MapColor.METAL).strength(2.0F, 4.0F).sound(SoundType.METAL)));
     public static final DeferredItem<BlockItem> PHYSICS_ASSEMBLER_ITEM = ITEMS.registerSimpleBlockItem("physics_assembler", PHYSICS_ASSEMBLER);
+    // Super Glue: 99-use tube that glues an area of blocks into one piece
+    public static final DeferredItem<SuperGlueItem> SUPER_GLUE = ITEMS.registerItem("super_glue",
+            SuperGlueItem::new, new Item.Properties().durability(99));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_TYPE = BLOCK_ENTITY_TYPES.register("physics_assembler",
             () -> BlockEntityType.Builder.of(PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
 
@@ -63,6 +68,7 @@ public class AstroDock {
             .icon(() -> PHYSICS_ASSEMBLER_ITEM.get().getDefaultInstance())
             .displayItems((parameters, output) -> {
                 output.accept(PHYSICS_ASSEMBLER_ITEM.get());
+                output.accept(SUPER_GLUE.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.

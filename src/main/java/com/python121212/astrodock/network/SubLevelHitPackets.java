@@ -1,6 +1,11 @@
 package com.python121212.astrodock.network;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.python121212.astrodock.AstroDock;
+import com.python121212.astrodock.glue.GlueAreaCache;
+import com.python121212.astrodock.glue.GlueData;
 
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.SableConfig;
@@ -28,10 +33,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -109,14 +117,99 @@ public final class SubLevelHitPackets {
         }
     }
 
+    /** Sent when the player completes a Super Glue area selection (two corners). */
+    public record GlueAreaPayload(BlockPos min, BlockPos max, int hand) implements CustomPacketPayload {
+        public static final Type<GlueAreaPayload> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "glue_area"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, GlueAreaPayload> CODEC = StreamCodec.of(
+                (buf, payload) -> {
+                    buf.writeBlockPos(payload.min);
+                    buf.writeBlockPos(payload.max);
+                    buf.writeVarInt(payload.hand);
+                },
+                buf -> new GlueAreaPayload(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Sent when the player punches a glued area while holding Super Glue. */
+    public record GlueRemovePayload(BlockPos pos) implements CustomPacketPayload {
+        public static final Type<GlueRemovePayload> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "glue_remove"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, GlueRemovePayload> CODEC = StreamCodec.of(
+                (buf, payload) -> buf.writeBlockPos(payload.pos),
+                buf -> new GlueRemovePayload(buf.readBlockPos()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Sent periodically by a client holding Super Glue to refresh the area outlines. */
+    public record GlueSyncRequestPayload() implements CustomPacketPayload {
+        public static final Type<GlueSyncRequestPayload> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "glue_sync_request"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, GlueSyncRequestPayload> CODEC = StreamCodec.of(
+                (buf, payload) -> {
+                },
+                buf -> new GlueSyncRequestPayload());
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Server -> client: all glue areas of one dimension (for the green outlines). */
+    public record GlueAreasPayload(ResourceLocation dimension, List<GlueData.Area> areas) implements CustomPacketPayload {
+        public static final Type<GlueAreasPayload> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "glue_areas"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, GlueAreasPayload> CODEC = StreamCodec.of(
+                (buf, payload) -> {
+                    buf.writeResourceLocation(payload.dimension);
+                    buf.writeVarInt(payload.areas.size());
+                    for (GlueData.Area area : payload.areas) {
+                        buf.writeBlockPos(area.min());
+                        buf.writeBlockPos(area.max());
+                    }
+                },
+                buf -> {
+                    ResourceLocation dimension = buf.readResourceLocation();
+                    int count = buf.readVarInt();
+                    List<GlueData.Area> areas = new ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        areas.add(new GlueData.Area(buf.readBlockPos(), buf.readBlockPos()));
+                    }
+                    return new GlueAreasPayload(dimension, areas);
+                });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("4");
+        var registrar = event.registrar("5");
         registrar.playToServer(PunchPayload.TYPE, PunchPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> handlePunch(payload, context)));
         registrar.playToServer(BreakPayload.TYPE, BreakPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> handleBreak(payload, context)));
         registrar.playToServer(CrackPayload.TYPE, CrackPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> handleCrack(payload, context)));
+        registrar.playToServer(GlueAreaPayload.TYPE, GlueAreaPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> handleGlueArea(payload, context)));
+        registrar.playToServer(GlueRemovePayload.TYPE, GlueRemovePayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> handleGlueRemove(payload, context)));
+        registrar.playToServer(GlueSyncRequestPayload.TYPE, GlueSyncRequestPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> handleGlueSyncRequest(payload, context)));
+        registrar.playToClient(GlueAreasPayload.TYPE, GlueAreasPayload.CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> GlueAreaCache.set(payload.dimension(), payload.areas())));
     }
 
     /**
@@ -293,6 +386,53 @@ public final class SubLevelHitPackets {
         // Sable removes the vanilla distance cap in ServerLevel#destroyBlockProgress
         // and transforms the crack rendering for sub-levels on the client.
         level.destroyBlockProgress(player.getId(), payload.pos(), progress);
+    }
+
+    private static void handleGlueArea(GlueAreaPayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+            return;
+        }
+        InteractionHand hand = payload.hand() == 1 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        var stack = player.getItemInHand(hand);
+        if (!stack.is(AstroDock.SUPER_GLUE.get())) {
+            return;
+        }
+        GlueData.Area area = GlueData.Area.of(payload.min(), payload.max());
+        if (!GlueData.isValidSize(area)) {
+            return;
+        }
+        double range = player.blockInteractionRange() + 1.5;
+        if (player.getEyePosition().distanceTo(Vec3.atCenterOf(area.min())) > range
+                || player.getEyePosition().distanceTo(Vec3.atCenterOf(area.max())) > range) {
+            return;
+        }
+        GlueData.get(player.serverLevel()).addArea(area);
+        stack.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND
+                ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+    }
+
+    private static void handleGlueRemove(GlueRemovePayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+            return;
+        }
+        if (!player.getItemInHand(InteractionHand.MAIN_HAND).is(AstroDock.SUPER_GLUE.get())
+                && !player.getItemInHand(InteractionHand.OFF_HAND).is(AstroDock.SUPER_GLUE.get())) {
+            return;
+        }
+        double range = player.blockInteractionRange() + 1.5;
+        if (player.getEyePosition().distanceTo(Vec3.atCenterOf(payload.pos())) > range) {
+            return;
+        }
+        GlueData.get(player.serverLevel()).removeContaining(payload.pos());
+    }
+
+    private static void handleGlueSyncRequest(GlueSyncRequestPayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        PacketDistributor.sendToPlayer(player,
+                new GlueAreasPayload(level.dimension().location(), GlueData.get(level).areas()));
     }
 
     private static void handleBreak(BreakPayload payload, IPayloadContext context) {
