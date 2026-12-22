@@ -3,8 +3,12 @@ package com.python121212.astrodock.integration;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import org.joml.Vector3d;
 
@@ -133,11 +137,26 @@ public class TaczBulletIntegration {
     private final Map<Entity, Vec3> lastPositions = new IdentityHashMap<>();
     // Accumulated bullet damage per plot block, keyed by dimension + position.
     private final Map<String, Float> blockDamage = new HashMap<>();
+    // Diagnostics (once per session / sub-level) so hit processing is
+    // observable in normal logs without enabling debug logging.
+    private boolean trackingLogged;
+    private final Set<UUID> hitLoggedSubLevels = new HashSet<>();
+    // How far around a sub-level to look for bullets when scanning.
+    // Must exceed one tick of bullet travel (~10 blocks at most).
+    private static final double SCAN_INFLATE = 16.0;
 
     @SubscribeEvent
     public void onEntityJoin(EntityJoinLevelEvent event) {
         if (event.getLevel() instanceof ServerLevel && isTaczBullet(event.getEntity())) {
             this.lastPositions.put(event.getEntity(), event.getEntity().position());
+            this.logTrackingStarted("join event");
+        }
+    }
+
+    private void logTrackingStarted(String via) {
+        if (!this.trackingLogged) {
+            this.trackingLogged = true;
+            AstroDock.LOGGER.info("[astrodock-tacz] tracking bullets (via {})", via);
         }
     }
 
@@ -148,14 +167,43 @@ public class TaczBulletIntegration {
 
     @SubscribeEvent
     public void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || this.lastPositions.isEmpty()) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         if (!Config.TACZ_ENABLED.get()) {
             return;
         }
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
-        boolean hasSubLevels = container != null && !container.getAllSubLevels().isEmpty();
+        if (container == null) {
+            return;
+        }
+        List<ServerSubLevel> subLevels = container.getAllSubLevels();
+        boolean hasSubLevels = !subLevels.isEmpty();
+
+        // Discover bullets by scanning around each sub-level. The join
+        // event alone proved unreliable for TaCZ bullets (no tracking, no
+        // hits, no logs in the reported session), so discovery must not
+        // depend on it. The join-event path still helps for bullets spawned
+        // very close to a body (segment from the spawn tick).
+        if (hasSubLevels) {
+            ensureResolved();
+            if (bulletClass != null) {
+                @SuppressWarnings("unchecked")
+                Class<? extends Entity> bulletType = (Class<? extends Entity>) bulletClass;
+                for (ServerSubLevel subLevel : subLevels) {
+                    BoundingBox3dc bounds = subLevel.boundingBox();
+                    AABB area = new AABB(
+                            bounds.minX() - SCAN_INFLATE, bounds.minY() - SCAN_INFLATE, bounds.minZ() - SCAN_INFLATE,
+                            bounds.maxX() + SCAN_INFLATE, bounds.maxY() + SCAN_INFLATE, bounds.maxZ() + SCAN_INFLATE);
+                    for (Entity bullet : level.getEntitiesOfClass(bulletType, area)) {
+                        if (!this.lastPositions.containsKey(bullet)) {
+                            this.lastPositions.put(bullet, bullet.position());
+                            this.logTrackingStarted("tick scan");
+                        }
+                    }
+                }
+            }
+        }
 
         // Snapshot: processing may discard bullets and mutate the map.
         for (Entity bullet : new ArrayList<>(this.lastPositions.keySet())) {
@@ -221,6 +269,11 @@ public class TaczBulletIntegration {
 
         if (bestSubLevel == null || bestHit == null) {
             return;
+        }
+
+        if (this.hitLoggedSubLevels.add(bestSubLevel.getUniqueId())) {
+            AstroDock.LOGGER.info("[astrodock-tacz] first bullet hit processed on sub-level {} at {}",
+                    bestSubLevel.getUniqueId(), bestHit.getBlockPos());
         }
 
         BlockPos plotPos = bestHit.getBlockPos().immutable();
