@@ -41,7 +41,7 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 ### GitHub Actions と Release
 
 - `main` などへの push / pull request で、GitHub Actions が自動でビルドし、jar を artifact としてアップロードします。
-- タグ `v*`（例: `v0.1.0`）を push すると、Actions が jar を GitHub **Release** に添付して公開します。
+- タグ `v*`（例: `v0.0.1`）を push すると、Actions が jar を GitHub **Release** に添付して公開します。
 - コードを変更したら、その変更は push して `main` に反映し、必要に応じて新しいタグで Release を出し直します。
 
 ### 構成
