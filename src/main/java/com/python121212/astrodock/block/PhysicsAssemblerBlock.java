@@ -179,7 +179,15 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             return InteractionResult.PASS;
         }
 
-        if (!state.getValue(POWERED)) {
+        // Decide by lever state, but also by physicalized context: an
+        // assembler that was broken off a physicalized body and placed
+        // against it again sits inside the body's sub-level with the lever
+        // off. Clicking it must disassemble (it is already physicalized),
+        // not try to assemble again.
+        BlockPos target = pos.relative(state.getValue(FACING)).immutable();
+        boolean physicalized = Sable.HELPER.getContaining(serverLevel, pos) != null
+                || Sable.HELPER.getContaining(serverLevel, target) != null;
+        if (!state.getValue(POWERED) && !physicalized) {
             this.assemble(serverLevel, state, pos, player, assembler);
         } else {
             this.disassemble(serverLevel, state, pos, player, assembler);
@@ -277,6 +285,13 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             // containing the clicked block: for bodies assembled by this
             // block, the anchor block sits at the plot centre.
             SubLevel containing = Sable.HELPER.getContaining(level, pos);
+            if (containing == null) {
+                // Assembler placed in the world with its suction cup against
+                // a physicalized block (or in the plot facing the body):
+                // recover via the suction target instead.
+                BlockPos target = pos.relative(state.getValue(FACING)).immutable();
+                containing = Sable.HELPER.getContaining(level, target);
+            }
             if (containing instanceof ServerSubLevel containingServer) {
                 serverSubLevel = containingServer;
                 subLevelId = containingServer.getUniqueId();

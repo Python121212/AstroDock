@@ -12,6 +12,7 @@ import com.python121212.astrodock.AstroDock;
 import com.python121212.astrodock.block.PhysicsAssemblerBlock;
 import com.python121212.astrodock.glue.GlueData;
 
+import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.physics.constraint.ConstraintJointAxis;
@@ -227,11 +228,19 @@ public class PhysicsAssemblerBlockEntity extends BlockEntity {
             return;
         }
 
-        BlockPos goal = BlockPos.containing(serverSubLevel.logicalPose().transformPosition(Vec3.atCenterOf(this.getBlockPos())));
+        // Anchor for the transform must be a plot-space position. Normally
+        // this assembler sits in the plot itself; if it was placed in the
+        // world with its suction cup against the body, fall back to the
+        // stored plot anchor (the plot centre).
+        BlockPos anchorPos = this.getBlockPos();
+        if (this.plotAnchor != null && Sable.HELPER.getContaining(level, anchorPos) != serverSubLevel) {
+            anchorPos = this.plotAnchor;
+        }
+        BlockPos goal = BlockPos.containing(serverSubLevel.logicalPose().transformPosition(Vec3.atCenterOf(anchorPos)));
         Rotation rotation = rotationFrom90DegRots(this.disassemblyAngle);
         SubLevelAssemblyHelper.AssemblyTransform transform = new SubLevelAssemblyHelper.AssemblyTransform(
-                this.getBlockPos(), goal, rotation == Rotation.NONE ? 0 : (4 - rotation.ordinal()), rotation, level);
-        BlockPos assemblerWorldPos = transform.apply(this.getBlockPos());
+                anchorPos, goal, rotation == Rotation.NONE ? 0 : (4 - rotation.ordinal()), rotation, level);
+        BlockPos assemblerWorldPos = transform.apply(anchorPos);
 
         // Restore the stored glue area around the restored blocks, rotated
         // together with them (the rel box is relative to the target block,
