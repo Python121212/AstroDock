@@ -1,6 +1,8 @@
 {
   "itemGroup.astrodock": "AstroDock",
   "block.astrodock.physics_assembler": "フィジクス・アセンブラー（物理組み立て機）",
+  "block.astrodock.thruster": "スラスター",
+  "block.astrodock.engine": "エンジン",
   "item.astrodock.super_glue": "スーパーグルー",
   "astrodock.message.super_glue.click_again": "もう一度右クリックで確定（Shift+右クリックでキャンセル）",
   "astrodock.message.super_glue.too_far": "接着範囲の角同士が遠すぎます（24ブロック未満にしてください）",
