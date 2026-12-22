@@ -387,3 +387,13 @@
   26. 「物理化解除後、もう一度物理化したら1ブロックしかできない問題を直して」→ 接着範囲の保存基準の座標系混在を修正し、解除後も接着が残るようにした
   27. 「もう一度解除したら吸盤のブロック以外まだ物理化してる」→ 解除時のブロック走査をチャンク全体走査に変更し、取りこぼしと残存時のログ出力を追加
   28. 「アセンブラーを壊して付け直したら直る」→ 前回の走査変更が未適用だったのを是正し、古いリンクをクリック位置から復旧できるようにした
+
+## 29. 本家（Simulated）方式のアセンブラーへの移植
+
+- ユーザー指示「中を確認して作ってアセンブラー これ」（Simulated 1.3.3を実際に開いて確認した上で再作成）。
+- zipの中身を確認: Simulated 1.3.3（modId `simulated`、コードMIT／アセットARR）。本家のアセンブラー一式（PhysicsAssemblerBlock / BlockEntity / SimAssemblyHelper / DisassemblyPrevention / SimAssembly設定）とSableの姿勢・拘束APIを確認して移植した。
+- 解除フローは本家方式に変更: 右クリックで「姿勢揃え開始」→ FreeConstraintHandleの角モーター（剛性13000・減衰1000）で物体を最近くの90度向き＆ブロック格子に整列 → 約100ティック以内に揃わなければ失敗 → 揃ったらその場にそっくり戻す（本家と同じく途中の位置ではなく姿勢の回転点でスナップ）。組立ては従来どおり。
+- 本家と同じ事前チェックを追加: ワールド外／速すぎ（並進5 m/s・角速度π/2 rad/s）／地面から遠すぎ（周囲±1チャンクにブロックなし）では分解できない旨を出す。
+- 接着範囲は回転も追従して復元する（本家がグルー実体を90度回転で運ぶのと同じ挙動）。Create依存部分（SmartBlockEntity・Registrate・Veilパケット・Deployer等）はバニラ同等に置換し、本家アセット（ARR）はコピーしていない。コードはMITライセンスの範囲で出典を明記した。
+- 移植に当たり確認したSable 2.0.6 API: PhysicsPipeline.addConstraint / FreeConstraintConfiguration(pos1,pos2,orientation) / PhysicsConstraintHandle.setMotor / Pose3d.transformPosition・transformInverse / MassData.getCenterOfMass / SubLevelAssemblyHelper.moveBlocks・moveTrackingPoints・AssemblyTransform.apply / ServerSubLevel.boundingBox / RigidBodyHandle.getAngularVelocity。
+  29. ユーザーアップロードのSimulated 1.3.3 zipを実際に確認して「作ってアセンブラー」→ 解除を本家式（姿勢を揃えてから戻す）に移植
