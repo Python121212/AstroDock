@@ -22,6 +22,7 @@ import dev.ryanhcode.sable.network.packets.tcp.ServerboundPunchSubLevelPacket;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -30,10 +31,13 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -57,8 +61,9 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  * physicalized blocks live in sub-level plot space, so a bullet would
  * otherwise pass through the rendered body. Instead we track live bullets
  * server-side and, each tick, transform the bullet's movement segment into
- * each nearby sub-level's plot space and raycast there with the vanilla
- * clip (plot blocks are real blocks in the level at plot coordinates).
+ * each nearby sub-level's plot space and raycast there with a small voxel
+ * traversal over the blocks' collision shapes (plot blocks are real blocks
+ * in the level at plot coordinates).
  * The nearest hit wins: it receives a physics impulse scaled by the
  * bullet's damage (same strength curve as punching) and accumulates damage
  * until the block breaks like a hold-break (particles, sound, drops).</p>
@@ -180,12 +185,10 @@ public class TaczBulletIntegration {
             Pose3d pose = subLevel.logicalPose();
             Vector3d localStart = pose.transformPositionInverse(new Vector3d(start.x, start.y, start.z));
             Vector3d localEnd = pose.transformPositionInverse(new Vector3d(end.x, end.y, end.z));
-            BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(
+            BlockHitResult hit = raycastPlot(level,
                     new Vec3(localStart.x, localStart.y, localStart.z),
-                    new Vec3(localEnd.x, localEnd.y, localEnd.z),
-                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                    net.minecraft.world.level.ClipContext.Fluid.NONE, null));
-            if (hit.getType() == HitResult.Type.MISS) {
+                    new Vec3(localEnd.x, localEnd.y, localEnd.z));
+            if (hit == null) {
                 continue;
             }
             Vec3 worldHit = pose.transformPosition(hit.getLocation());
@@ -215,6 +218,102 @@ public class TaczBulletIntegration {
         // The block stopped the bullet (explosive ammo does not explode on
         // sub-level bodies for now; the impact damage/push above applies).
         bullet.discard();
+    }
+
+    /**
+     * Voxel traversal (Amanatides & Woo) of the segment in plot space
+     * against block collision shapes. Implemented directly instead of using
+     * the vanilla clip context, whose type resolution is ambiguous under
+     * ModDevGradle with the Sable companion on the classpath. Returns the
+     * first hit (block position + hit point), or null on a miss.
+     */
+    private static BlockHitResult raycastPlot(ServerLevel level, Vec3 from, Vec3 to) {
+        Vec3 delta = to.subtract(from);
+        double length = delta.length();
+        if (length < 1.0E-9) {
+            return null;
+        }
+        Vec3 dir = delta.scale(1.0 / length);
+        int x = Mth.floor(from.x);
+        int y = Mth.floor(from.y);
+        int z = Mth.floor(from.z);
+        int stepX = dir.x > 0 ? 1 : -1;
+        int stepY = dir.y > 0 ? 1 : -1;
+        int stepZ = dir.z > 0 ? 1 : -1;
+        double tDeltaX = dir.x != 0.0 ? Math.abs(1.0 / dir.x) : Double.POSITIVE_INFINITY;
+        double tDeltaY = dir.y != 0.0 ? Math.abs(1.0 / dir.y) : Double.POSITIVE_INFINITY;
+        double tDeltaZ = dir.z != 0.0 ? Math.abs(1.0 / dir.z) : Double.POSITIVE_INFINITY;
+        double tMaxX = dir.x > 0 ? (x + 1 - from.x) / dir.x : dir.x < 0 ? (from.x - x) / -dir.x : Double.POSITIVE_INFINITY;
+        double tMaxY = dir.y > 0 ? (y + 1 - from.y) / dir.y : dir.y < 0 ? (from.y - y) / -dir.y : Double.POSITIVE_INFINITY;
+        double tMaxZ = dir.z > 0 ? (z + 1 - from.z) / dir.z : dir.z < 0 ? (from.z - z) / -dir.z : Double.POSITIVE_INFINITY;
+
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+        Direction enteredFace = Direction.UP;
+        double t = 0.0;
+        for (int i = 0; i < 512 && t <= length; i++) {
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir()) {
+                VoxelShape shape = state.getCollisionShape(level, pos, CollisionContext.empty());
+                for (AABB aabb : shape.toAabbs()) {
+                    double hitT = segmentIntersectsAabb(from, dir, length,
+                            aabb.minX + pos.getX(), aabb.minY + pos.getY(), aabb.minZ + pos.getZ(),
+                            aabb.maxX + pos.getX(), aabb.maxY + pos.getY(), aabb.maxZ + pos.getZ());
+                    if (hitT >= 0.0) {
+                        return new BlockHitResult(from.add(dir.scale(hitT)), enteredFace, pos.immutable(), false);
+                    }
+                }
+            }
+            if (tMaxX < tMaxY && tMaxX < tMaxZ) {
+                x += stepX;
+                t = tMaxX;
+                tMaxX += tDeltaX;
+                enteredFace = stepX > 0 ? Direction.WEST : Direction.EAST;
+            } else if (tMaxY < tMaxZ) {
+                y += stepY;
+                t = tMaxY;
+                tMaxY += tDeltaY;
+                enteredFace = stepY > 0 ? Direction.DOWN : Direction.UP;
+            } else {
+                z += stepZ;
+                t = tMaxZ;
+                tMaxZ += tDeltaZ;
+                enteredFace = stepZ > 0 ? Direction.NORTH : Direction.SOUTH;
+            }
+            pos.set(x, y, z);
+        }
+        return null;
+    }
+
+    // Slab method: smallest t in [0, maxT] where the ray enters the box, or -1.
+    private static double segmentIntersectsAabb(Vec3 origin, Vec3 dir, double maxT,
+            double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        double tMin = 0.0;
+        double tMax = maxT;
+        double[] origins = { origin.x, origin.y, origin.z };
+        double[] dirs = { dir.x, dir.y, dir.z };
+        double[] mins = { minX, minY, minZ };
+        double[] maxs = { maxX, maxY, maxZ };
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(dirs[i]) < 1.0E-12) {
+                if (origins[i] < mins[i] || origins[i] > maxs[i]) {
+                    return -1.0;
+                }
+                continue;
+            }
+            double t1 = (mins[i] - origins[i]) / dirs[i];
+            double t2 = (maxs[i] - origins[i]) / dirs[i];
+            if (t1 > t2) {
+                double tmp = t1;
+                t1 = t2;
+                t2 = tmp;
+            }
+            tMin = Math.max(tMin, t1);
+            tMax = Math.min(tMax, t2);
+            if (tMax < tMin) {
+                return -1.0;
+            }
+        }
+        return tMin;
     }
 
     private void applyPush(ServerLevel level, ServerSubLevelContainer container, Entity bullet,
