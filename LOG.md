@@ -418,3 +418,10 @@
 - 軽量化: 連携クラスはTaCZが存在するときだけ（ModListガード）ロードされる分離クラス。TaCZ無しではjarに含まれるコードが増えるだけで実行コストゼロ。mods.tomlにはoptional宣言のみ。設定 taczIntegrationEnabled（既定オン）で無効化可能。なお初回CIでCurseMavenからの取得に失敗したため、コンパイル依存は持たず、弾クラスとgetDamageだけリフレクションで参照する方式にした（取得先に左右されない）。
 - 既知の制限: 爆発弾はサブレベル本体に当たっても爆発せず、通常弾として衝撃＋ダメージのみ適用する。
   32. 「ask TaCZと連携 軽量化も考えてる」→「両方で 公式版だけ」→「行って」→ 弾で押す／壊す任意連携を実装（v0.0.2）
+
+## 33. TaCZ起動時クラッシュの修正（EntityKineticBulletの初期化タイミング）
+
+- ユーザー報告（スクショ＋ログ）: TaCZ併用時に起動エラー `Could not initialize class com.tacz.guns.entity.EntityKineticBullet`（`Registry is already frozen` @ EntityKineticBullet.<clinit>）。
+- 原因: AstroDockの連携クラスがモッド構築時に `Class.forName("com.tacz.guns.entity.EntityKineticBullet")`（初期化あり）で解決し、TaCZのエンティティ登録前に <clinit> を走らせて失敗させていた。一度失敗したクラスはその後ずっと使えず、TaCZ自体の登録フェーズでクラッシュした。
+- 修正: 解決を初回イベント時（ゲームプレイ時）まで遅延し、`Class.forName(name, false, loader)` で初期化せずに取得するよう変更。getDamageの呼び出しも実弾が存在する時点でのみ行われるため安全。
+  33. 「だって（起動エラー）」→ 原因はAstroDock側の早期初期化と特定し、遅延＋非初期化リフレクション解決に修正（v0.0.3）
