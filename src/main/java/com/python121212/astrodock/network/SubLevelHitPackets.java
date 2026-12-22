@@ -87,12 +87,36 @@ public final class SubLevelHitPackets {
         }
     }
 
+    /**
+     * Sent while the player is holding left-click on a physicalized block,
+     * with the current crack stage (0-9), or -1 to clear the crack overlay.
+     * The position is the block's plot position; Sable transforms the
+     * vanilla destruction-progress rendering into the sub-level's pose.
+     */
+    public record CrackPayload(BlockPos pos, int progress) implements CustomPacketPayload {
+        public static final Type<CrackPayload> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "crack_sub_level_block"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, CrackPayload> CODEC = StreamCodec.of(
+                (buf, payload) -> {
+                    buf.writeBlockPos(payload.pos);
+                    buf.writeVarInt(payload.progress);
+                },
+                buf -> new CrackPayload(buf.readBlockPos(), buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("3");
+        var registrar = event.registrar("4");
         registrar.playToServer(PunchPayload.TYPE, PunchPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> handlePunch(payload, context)));
         registrar.playToServer(BreakPayload.TYPE, BreakPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> handleBreak(payload, context)));
+        registrar.playToServer(CrackPayload.TYPE, CrackPayload.CODEC,
+                (payload, context) -> context.enqueueWork(() -> handleCrack(payload, context)));
     }
 
     /**
@@ -237,6 +261,37 @@ public final class SubLevelHitPackets {
         }
     }
 
+    private static void handleCrack(CrackPayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        int progress = Math.max(-1, Math.min(9, payload.progress()));
+
+        SubLevel subLevel = Sable.HELPER.getContaining(level, payload.pos());
+        if (!(subLevel instanceof ServerSubLevel serverSubLevel)) {
+            if (progress < 0) {
+                level.destroyBlockProgress(player.getId(), payload.pos(), -1);
+            }
+            return;
+        }
+
+        if (progress >= 0) {
+            BlockState state = level.getBlockState(payload.pos());
+            if (state.isAir() || state.getDestroySpeed(level, payload.pos()) < 0.0F) {
+                return;
+            }
+            Vec3 worldCenter = serverSubLevel.logicalPose().transformPosition(Vec3.atCenterOf(payload.pos()));
+            if (player.getEyePosition().distanceTo(worldCenter) > player.blockInteractionRange() + 1.5) {
+                return;
+            }
+        }
+
+        // Sable removes the vanilla distance cap in ServerLevel#destroyBlockProgress
+        // and transforms the crack rendering for sub-levels on the client.
+        level.destroyBlockProgress(player.getId(), payload.pos(), progress);
+    }
+
     private static void handleBreak(BreakPayload payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
             return;
@@ -247,6 +302,7 @@ public final class SubLevelHitPackets {
         if (!(subLevel instanceof ServerSubLevel serverSubLevel)) {
             return;
         }
+        level.destroyBlockProgress(player.getId(), payload.pos(), -1);
         BlockState state = level.getBlockState(payload.pos());
         if (state.isAir() || state.getDestroySpeed(level, payload.pos()) < 0.0F) {
             return;
