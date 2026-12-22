@@ -1,24 +1,23 @@
 package com.python121212.astrodock.network;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 import com.python121212.astrodock.AstroDock;
 
 import dev.ryanhcode.sable.Sable;
-import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
-import dev.ryanhcode.sable.companion.math.JOMLConversion;
-import org.joml.Vector3d;
+import dev.ryanhcode.sable.SableConfig;
+import dev.ryanhcode.sable.api.physics.mass.MassData;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.index.SableAttributes;
+import dev.ryanhcode.sable.network.packets.tcp.ServerboundPunchSubLevelPacket;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
-import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
+import org.joml.Vector3d;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -46,21 +45,19 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * be inside a sub-level plot and within the player's reach).</p>
  */
 public final class SubLevelHitPackets {
-    private static final Map<java.util.UUID, Long> LAST_PUNCH_TICK = new ConcurrentHashMap<>();
-
     private SubLevelHitPackets() {
     }
 
     /** Sent when the player first taps (left-clicks) a physicalized block. */
-    public record PunchPayload(BlockPos pos, Vec3 hitWorld, Vec3 direction) implements CustomPacketPayload {
+    public record PunchPayload(BlockPos pos, Vec3 localPosition, Vec3 direction) implements CustomPacketPayload {
         public static final Type<PunchPayload> TYPE = new Type<>(
                 ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "punch_sub_level_block"));
         public static final StreamCodec<RegistryFriendlyByteBuf, PunchPayload> CODEC = StreamCodec.of(
                 (buf, payload) -> {
                     buf.writeBlockPos(payload.pos);
-                    buf.writeDouble(payload.hitWorld.x);
-                    buf.writeDouble(payload.hitWorld.y);
-                    buf.writeDouble(payload.hitWorld.z);
+                    buf.writeDouble(payload.localPosition.x);
+                    buf.writeDouble(payload.localPosition.y);
+                    buf.writeDouble(payload.localPosition.z);
                     buf.writeDouble(payload.direction.x);
                     buf.writeDouble(payload.direction.y);
                     buf.writeDouble(payload.direction.z);
@@ -91,7 +88,7 @@ public final class SubLevelHitPackets {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("2");
+        var registrar = event.registrar("3");
         registrar.playToServer(PunchPayload.TYPE, PunchPayload.CODEC,
                 (payload, context) -> context.enqueueWork(() -> handlePunch(payload, context)));
         registrar.playToServer(BreakPayload.TYPE, BreakPayload.CODEC,
@@ -124,72 +121,120 @@ public final class SubLevelHitPackets {
         event.setCanceled(true);
     }
 
+    // Mirrors Sable's own ServerboundPunchSubLevelPacket handling, plus our
+    // hit sound and diagnostic logging. In survival Sable's punch also
+    // fires, so we only add a share there; in creative Sable suppresses
+    // its punch, so we apply it in full.
     private static void handlePunch(PunchPayload payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player) || player.isSpectator()) {
             return;
         }
         ServerLevel level = player.serverLevel();
 
-        // Rate-limit punches per player.
-        long now = level.getGameTime();
-        Long last = LAST_PUNCH_TICK.get(player.getUUID());
-        if (last != null && now - last < 5) {
+        final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null) {
+            AstroDock.LOGGER.warn("[astrodock-punch] rejected: no sub-level container");
             return;
         }
-        LAST_PUNCH_TICK.put(player.getUUID(), now);
-
-        SubLevel subLevel = Sable.HELPER.getContaining(level, payload.pos());
-        if (!(subLevel instanceof ServerSubLevel serverSubLevel)) {
-            return;
-        }
-        BlockState state = level.getBlockState(payload.pos());
-        if (state.isAir()) {
+        if (!player.onGround() && !player.isInWater() && !player.getAbilities().flying && !player.onClimbable()) {
+            AstroDock.LOGGER.info("[astrodock-punch] rejected: player not grounded");
             return;
         }
 
-        Vec3 worldHit = payload.hitWorld();
-        if (player.getEyePosition().distanceTo(worldHit) > player.blockInteractionRange() + 1.5) {
+        final ServerSubLevel standingSubLevel = (ServerSubLevel) Sable.HELPER.getTrackingSubLevel(player);
+        final SubLevelPhysicsSystem physicsSystem = container.physicsSystem();
+        final SubLevel targetSubLevel = Sable.HELPER.getContaining(level, payload.pos());
+
+        if (standingSubLevel == targetSubLevel) {
+            AstroDock.LOGGER.info("[astrodock-punch] rejected: punching the sub-level being stood on");
             return;
         }
 
-        RigidBodyHandle handle = RigidBodyHandle.of(serverSubLevel);
-        if (handle == null || !handle.isValid()) {
+        final Vector3d localHitPosition = new Vector3d(
+                payload.localPosition().x, payload.localPosition().y, payload.localPosition().z);
+        final Vector3d globalDirection = new Vector3d(
+                payload.direction().x, payload.direction().y, payload.direction().z).normalize();
+
+        if (targetSubLevel != null) {
+            localHitPosition.add(targetSubLevel.logicalPose().position());
+            targetSubLevel.logicalPose().transformPositionInverse(localHitPosition);
+        }
+        if (standingSubLevel != null) {
+            standingSubLevel.logicalPose().transformNormal(globalDirection);
+        }
+
+        final var attribute = player.getAttribute(SableAttributes.PUNCH_STRENGTH);
+        final double attributeStrength = attribute != null ? attribute.getValue() : 1.0;
+        final int customCooldown = SableAttributes.getPushCooldownTicks(player);
+        if (!physicsSystem.tryPunch(player.getGameProfile().getId(), customCooldown)) {
+            AstroDock.LOGGER.info("[astrodock-punch] rejected: punch cooldown");
+            return;
+        }
+        player.getCooldowns().addCooldown(player.getMainHandItem().getItem(), customCooldown);
+
+        final double downwardStrengthMultiplier =
+                SableConfig.SUB_LEVEL_PUNCH_DOWNWARD_STRENGTH_MULTIPLIER.getAsDouble();
+        if (globalDirection.y < 0.0) {
+            globalDirection.mul(1.0, downwardStrengthMultiplier, 1.0);
+        }
+        final double scale = player.isCreative() ? 1.0 : 0.25;
+
+        SubLevel hitSubLevel = null;
+        if (!(targetSubLevel instanceof final ServerSubLevel punchedSubLevel)) {
+            if (standingSubLevel != null) {
+                final var pose = standingSubLevel.logicalPose();
+                final Vector3d localPosition = pose.transformPositionInverse(
+                        dev.ryanhcode.sable.companion.math.JOMLConversion.toJOML(player.position()));
+                final Vector3d localDirection = pose.transformNormalInverse(globalDirection, new Vector3d());
+                localDirection.negate();
+                final double strengthScalar = computeStrengthScalar(standingSubLevel, localPosition, localDirection);
+                physicsSystem.getPipeline().applyImpulse(standingSubLevel, localPosition,
+                        localDirection.mul(attributeStrength * strengthScalar * scale, new Vector3d()));
+                hitSubLevel = standingSubLevel;
+            }
+        } else {
+            hitSubLevel = punchedSubLevel;
+            final Vector3d localHitDirection = punchedSubLevel.logicalPose()
+                    .transformNormalInverse(globalDirection, new Vector3d());
+            final double strengthScalar;
+            if (standingSubLevel == null) {
+                strengthScalar = computeStrengthScalar(punchedSubLevel, localHitPosition, localHitDirection);
+            } else {
+                final var pose = standingSubLevel.logicalPose();
+                final Vector3d localPosition = pose.transformPositionInverse(
+                        dev.ryanhcode.sable.companion.math.JOMLConversion.toJOML(player.position()));
+                final Vector3d localDirection = pose.transformNormalInverse(new Vector3d(globalDirection));
+                final double standingStrength = computeStrengthScalar(standingSubLevel, localPosition, localDirection);
+                final double punchedScale = computeStrengthScalar(punchedSubLevel, localHitPosition, localHitDirection);
+                strengthScalar = Math.min(punchedScale, standingStrength);
+                localDirection.negate();
+                physicsSystem.getPipeline().applyImpulse(standingSubLevel, localPosition,
+                        localDirection.mul(attributeStrength * strengthScalar * scale, new Vector3d()));
+            }
+            final Vector3d impulse = localHitDirection.mul(attributeStrength * strengthScalar * scale, new Vector3d());
+            physicsSystem.getPipeline().applyImpulse(punchedSubLevel, localHitPosition, impulse);
+            AstroDock.LOGGER.info("[astrodock-punch] applied pos={} scalar={} impulse={}",
+                    payload.pos(), strengthScalar, impulse.length());
+        }
+        if (hitSubLevel == null) {
+            AstroDock.LOGGER.info("[astrodock-punch] rejected: no target sub-level pos={}", payload.pos());
             return;
         }
 
-        Vec3 direction = payload.direction().lengthSqr() > 1.0e-8
-                ? payload.direction().normalize()
-                : player.getLookAngle();
-        Vec3 localDirection = serverSubLevel.logicalPose().transformNormalInverse(direction).normalize();
-
-        double strength = 1.0;
-        var attribute = player.getAttribute(SableAttributes.PUNCH_STRENGTH);
-        if (attribute != null) {
-            strength = attribute.getValue();
+        final BlockState blockState = level.getBlockState(payload.pos());
+        if (blockState.getFluidState().isEmpty()) {
+            final Vector3d particlePos = new Vector3d(localHitPosition).fma(-0.1, globalDirection);
+            level.sendParticles(
+                    new BlockParticleOption(ParticleTypes.BLOCK, blockState),
+                    particlePos.x(), particlePos.y(), particlePos.z(),
+                    (int) (Math.random() * 3.0) + 6, 0.0, 0.0, 0.0, 0.0);
+            // Hit sound at the world-space hit location.
+            final Vec3 worldHit = hitSubLevel.logicalPose().transformPosition(
+                    new Vec3(localHitPosition.x, localHitPosition.y, localHitPosition.z));
+            SoundType soundType = blockState.getSoundType(level, payload.pos(), player);
+            level.playSound(null, worldHit.x, worldHit.y, worldHit.z,
+                    soundType.getHitSound(), SoundSource.BLOCKS, 1.0F, soundType.getPitch());
         }
-        double mass = serverSubLevel.getMassTracker().getMass();
-        if (!Double.isFinite(mass) || mass <= 0.0) {
-            mass = 1.0;
-        }
-        // Match Sable's own punch tuning (its config multiplier defaults
-        // to 2.1). In survival Sable's punch also fires, so only add a
-        // small share there; in creative Sable suppresses its punch
-        // (it expects the block to break), so apply the full impulse.
-        double scale = player.isCreative() ? 1.0 : 0.25;
-        double impulseMag = strength * punchCurve(mass) * 2.1 * scale;
-
-        // Convert the world-space hit point into plot coordinates with the
-        // authoritative server pose, then apply the impulse at that point.
-        Vector3d localHit = serverSubLevel.logicalPose()
-                .transformPositionInverse(JOMLConversion.toJOML(worldHit));
-        handle.applyImpulseAtPoint(localHit, JOMLConversion.toJOML(localDirection.scale(impulseMag)));
-
-        level.sendParticles(
-                new BlockParticleOption(ParticleTypes.BLOCK, state),
-                worldHit.x, worldHit.y, worldHit.z, 12, 0.15, 0.15, 0.15, 0.0);
-        SoundType soundType = state.getSoundType(level, payload.pos(), player);
-        level.playSound(null, worldHit.x, worldHit.y, worldHit.z,
-                soundType.getHitSound(), SoundSource.BLOCKS, 1.0F, soundType.getPitch());
     }
 
     private static void handleBreak(BreakPayload payload, IPayloadContext context) {
@@ -257,21 +302,12 @@ public final class SubLevelHitPackets {
         return true;
     }
 
-    // Same tuning curve Sable uses for punching (mass -> velocity impulse).
-    private static double punchCurve(double x) {
-        final double s = 2;
-        final double e = 0.5;
-        final double k = 0.8;
-        final double p = 1.75;
-
-        final double u = x - 1;
-        final double g = k / (s * e);
-
-        if (x < 1) {
-            return (((p + k - 2) * u + k - 1) * u + 1) * x;
-        } else {
-            final double inverseE = 1 / (e - 1);
-            return s * (Math.pow(u + Math.pow(g, inverseE), e) - Math.pow(g, e * inverseE)) + 1;
-        }
+    // Same strength tuning as Sable's own punch handling.
+    private static double computeStrengthScalar(ServerSubLevel subLevel, Vector3d localPosition, Vector3d localDirection) {
+        final MassData massTracker = subLevel.getMassTracker();
+        final double generalizedInverseMass = massTracker.getInverseNormalMass(localPosition, localDirection);
+        final double mass = 1.0 / generalizedInverseMass;
+        final double strengthMultiplier = SableConfig.SUB_LEVEL_PUNCH_STRENGTH_MULTIPLIER.getAsDouble();
+        return ServerboundPunchSubLevelPacket.punchCurve(mass) * strengthMultiplier;
     }
 }
