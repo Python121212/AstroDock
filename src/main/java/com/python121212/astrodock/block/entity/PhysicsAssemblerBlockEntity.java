@@ -14,7 +14,8 @@ public class PhysicsAssemblerBlockEntity extends BlockEntity {
     private UUID subLevelId;
     private BlockPos plotAnchor;
     // Glue area that was physicalized together with this assembler, stored
-    // relative to the plot anchor so it can be restored at disassembly.
+    // relative to the suction target block (the block that sits at the plot
+    // centre) so it can be restored around the blocks at disassembly.
     private boolean hasGlueBox;
     private BlockPos glueMinRel;
     private BlockPos glueMaxRel;

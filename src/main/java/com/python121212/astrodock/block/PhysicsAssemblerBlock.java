@@ -221,7 +221,17 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             if (!glueAreas.isEmpty()) {
                 GlueData.Area union = GlueData.unionBox(glueAreas);
                 if (union != null) {
-                    plotAssembler.setGlueBox(union.min().subtract(plotAnchor), union.max().subtract(plotAnchor));
+                    // Store the glue box relative to the suction target (the
+                    // anchor that lands at the plot centre), NOT relative to
+                    // the plot anchor: the union is in world coordinates, so
+                    // subtracting the plot anchor mixed the two spaces and
+                    // restored the area far away from the blocks. Relative to
+                    // the target it matches the plot offset exactly, and on
+                    // disassembly it is added to the goal (where the target
+                    // block is restored).
+                    plotAssembler.setGlueBox(union.min().subtract(target), union.max().subtract(target));
+                    AstroDock.LOGGER.debug("[astrodock-glue] stored glue box {}..{} relative to target {}",
+                            union.min(), union.max(), target);
                 }
                 glueData.removeAreas(glueAreas);
             }
@@ -317,7 +327,9 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
             level.setBlock(assemblerWorldPos, worldAssemblerState.setValue(POWERED, false), Block.UPDATE_ALL);
         }
         if (glueMinRel != null && glueMaxRel != null) {
-            GlueData.get(level).addArea(new GlueData.Area(goal.offset(glueMinRel), goal.offset(glueMaxRel)));
+            GlueData.Area restored = new GlueData.Area(goal.offset(glueMinRel), goal.offset(glueMaxRel));
+            GlueData.get(level).addArea(restored);
+            AstroDock.LOGGER.debug("[astrodock-glue] restored glue box {} at goal {}", restored, goal);
         }
         level.playSound(null, assemblerWorldPos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
         this.message(player, "astrodock.message.physics_assembler.disassembled", blocks.size());
