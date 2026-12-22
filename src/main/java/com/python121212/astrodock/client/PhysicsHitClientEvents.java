@@ -126,9 +126,13 @@ public final class PhysicsHitClientEvents {
             mc.player.swing(InteractionHand.MAIN_HAND);
             clearCrack(mc);
             heldTicks = 0;
-        } else if (threshold != Integer.MAX_VALUE) {
+        } else if (threshold != Integer.MAX_VALUE && !mc.player.isCreative()) {
             int stage = (int) Math.floor(heldTicks * 10.0 / threshold);
             updateCrack(mc, pos, Math.max(0, Math.min(9, stage)));
+        } else {
+            // Creative keeps the pre-crack behaviour (fast hold-to-break,
+            // no crack overlay); cracks are survival-only.
+            clearCrack(mc);
         }
     }
 
@@ -191,6 +195,10 @@ public final class PhysicsHitClientEvents {
     // other players see it too. Sable transforms the rendering of the
     // vanilla destruction progress for sub-level blocks.
     private static void updateCrack(Minecraft mc, BlockPos pos, int stage) {
+        if (mc.player != null && mc.player.isCreative()) {
+            clearCrack(mc);
+            return;
+        }
         if (pos.equals(lastCrackPos) && stage == lastCrackStage) {
             return;
         }
