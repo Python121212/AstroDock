@@ -77,7 +77,7 @@ public class ThrusterBlockEntity extends BlockEntity {
                 this.worldPosition.getY() + 0.5,
                 this.worldPosition.getZ() + 0.5);
         Vector3d impulse = new Vector3d(
-                facing.getStepX(), facing.getStepY(), facing.getStepZ()).multiply(magnitude);
+                facing.getX(), facing.getY(), facing.getZ()).multiply(magnitude);
         container.physicsSystem().getPipeline().applyImpulse(serverSub, localPos, impulse);
     }
 
@@ -86,7 +86,7 @@ public class ThrusterBlockEntity extends BlockEntity {
             return;
         }
         Vec3 localNozzle = Vec3.atCenterOf(this.worldPosition)
-                .add(facing.getStepX() * -0.55, facing.getStepY() * -0.55, facing.getStepZ() * -0.55);
+                .add(facing.getX() * -0.55, facing.getY() * -0.55, facing.getZ() * -0.55);
         Vec3 worldNozzle = containing != null
                 ? containing.logicalPose().transformPosition(localNozzle)
                 : localNozzle;
