@@ -1,5 +1,6 @@
 package com.python121212.astrodock;
 
+import com.python121212.astrodock.client.GlueClientEvents;
 import com.python121212.astrodock.client.PhysicsHitClientEvents;
 
 import net.minecraft.client.Minecraft;
@@ -27,6 +28,12 @@ public class AstroDockClient {
         // Punching / hold-to-break handling for physicalized blocks
         NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onLeftClickBlock);
         NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onClientTick);
+
+        // Super Glue area selection, outlines and removal
+        NeoForge.EVENT_BUS.addListener(GlueClientEvents::onMouseButtonPre);
+        NeoForge.EVENT_BUS.addListener(GlueClientEvents::onLeftClickBlock);
+        NeoForge.EVENT_BUS.addListener(GlueClientEvents::onClientTick);
+        NeoForge.EVENT_BUS.addListener(GlueClientEvents::onRenderLevel);
     }
 
     @SubscribeEvent
