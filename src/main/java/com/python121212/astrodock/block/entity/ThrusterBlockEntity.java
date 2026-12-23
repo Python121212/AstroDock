@@ -28,12 +28,13 @@ import net.minecraft.world.phys.Vec3;
  * and scaled by the body's mass, giving a roughly constant acceleration
  * regardless of size.
  *
- * <p>Client-side, the same tick spawns the jet flame instead: a dense
- * cone of flame particles streaming out of the nozzle, wide at the
- * nozzle mouth and tapering to a point, longer and brighter the
- * stronger the signal. Positions and direction are transformed through
- * the containing sub-level's pose, so the flame follows a moving
- * structure instead of being left behind in world space.</p>
+ * <p>Client-side, the same tick spawns the jet flame instead: flame
+ * particles thrown fast out of the nozzle mouth, widening as they
+ * travel, plus a slow bright core at the opening. Faster and denser
+ * the stronger the signal (and the engine's jet is bigger and longer
+ * than the thruster's). Positions and direction are transformed
+ * through the containing sub-level's pose, so the flame follows a
+ * moving structure instead of being left behind in world space.</p>
  */
 public class ThrusterBlockEntity extends BlockEntity {
     // Seconds per tick, to convert acceleration into a per-tick impulse.
@@ -126,24 +127,36 @@ public class ThrusterBlockEntity extends BlockEntity {
 
         double signalFactor = signal / 15.0;
         double radius = engine ? 0.38 : 0.30;
-        double length = (engine ? 3.2 : 2.2) * (0.55 + 0.45 * signalFactor);
-        double speed = 0.35 + 0.25 * signalFactor;
-        int perSegment = engine ? 3 : 2;
+        // Spawn only at the nozzle mouth, but fast: each particle then
+        // travels far before it dies, so the flame reaches much farther
+        // than the old cone-spawning version while keeping far fewer
+        // live particles (that version respawned the whole cone every
+        // tick). The engine's bigger nozzle gets a faster, denser jet.
+        double speed = (engine ? 1.6 : 1.3) + (engine ? 0.9 : 0.7) * signalFactor;
+        int count = engine ? 12 : 8;
 
-        for (double distance = 0.0; distance <= length; distance += 0.35) {
-            double taper = 1.0 - distance / (length + 0.001);
-            double segmentRadius = radius * Math.max(0.08, taper);
-            for (int i = 0; i < perSegment; i++) {
-                Vec3 offset = u.scale((this.level.random.nextDouble() - 0.5) * 2.0 * segmentRadius)
-                        .add(v.scale((this.level.random.nextDouble() - 0.5) * 2.0 * segmentRadius));
-                Vec3 spawn = origin.add(axis.scale(distance)).add(offset);
-                Vec3 velocity = axis.scale(speed * (0.75 + this.level.random.nextDouble() * 0.5))
-                        .add(u.scale((this.level.random.nextDouble() - 0.5) * 0.08))
-                        .add(v.scale((this.level.random.nextDouble() - 0.5) * 0.08));
-                this.level.addParticle(ParticleTypes.FLAME,
-                        spawn.x, spawn.y, spawn.z,
-                        velocity.x, velocity.y, velocity.z);
-            }
+        for (int i = 0; i < count; i++) {
+            // Uniform sample inside the nozzle opening.
+            double r = radius * Math.sqrt(this.level.random.nextDouble());
+            double angle = this.level.random.nextDouble() * Math.PI * 2.0;
+            Vec3 spawn = origin.add(u.scale(Math.cos(angle) * r)).add(v.scale(Math.sin(angle) * r));
+            // Fast along the axis (far flame) and spreading sideways, so
+            // the jet widens as it travels, like a real exhaust.
+            Vec3 velocity = axis.scale(speed * (0.85 + this.level.random.nextDouble() * 0.3))
+                    .add(u.scale((this.level.random.nextDouble() - 0.5) * 0.25))
+                    .add(v.scale((this.level.random.nextDouble() - 0.5) * 0.25));
+            this.level.addParticle(ParticleTypes.FLAME,
+                    spawn.x, spawn.y, spawn.z,
+                    velocity.x, velocity.y, velocity.z);
+        }
+        // A slow bright core lingering at the nozzle mouth.
+        for (int i = 0; i < 2; i++) {
+            Vec3 spawn = origin.add(u.scale((this.level.random.nextDouble() - 0.5) * radius * 0.8))
+                    .add(v.scale((this.level.random.nextDouble() - 0.5) * radius * 0.8));
+            Vec3 velocity = axis.scale(0.3);
+            this.level.addParticle(ParticleTypes.FLAME,
+                    spawn.x, spawn.y, spawn.z,
+                    velocity.x, velocity.y, velocity.z);
         }
     }
 }
