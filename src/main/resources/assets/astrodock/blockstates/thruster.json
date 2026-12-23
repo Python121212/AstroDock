@@ -2,11 +2,11 @@
   "variants": {
     "facing=down": {
       "model": "astrodock:block/thruster",
-      "x": 270
+      "x": 90
     },
     "facing=up": {
       "model": "astrodock:block/thruster",
-      "x": 90
+      "x": 270
     },
     "facing=north": {
       "model": "astrodock:block/thruster"
@@ -17,11 +17,11 @@
     },
     "facing=west": {
       "model": "astrodock:block/thruster",
-      "y": 90
+      "y": 270
     },
     "facing=east": {
       "model": "astrodock:block/thruster",
-      "y": 270
+      "y": 90
     }
   }
 }
