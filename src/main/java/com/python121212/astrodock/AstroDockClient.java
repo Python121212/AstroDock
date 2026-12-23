@@ -40,7 +40,7 @@ public class AstroDockClient {
 
     @SubscribeEvent
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        // Jet flame mesh for both thrusters and engines (particle-free).
+        // Jet flame mesh for both thrusters and nozzles (particle-free).
         event.registerBlockEntityRenderer(AstroDock.THRUSTER_TYPE.get(), ThrusterFlameRenderer::new);
     }
 

@@ -7,7 +7,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import com.python121212.astrodock.AstroDock;
 import com.python121212.astrodock.block.AbstractThrusterBlock;
-import com.python121212.astrodock.block.EngineBlock;
+import com.python121212.astrodock.block.NozzleBlock;
 import com.python121212.astrodock.block.entity.ThrusterBlockEntity;
 
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -36,7 +36,7 @@ import net.minecraft.world.phys.Vec3;
  * the block position, the same convention.</p>
  *
  * <p>Only drawn while the block has a redstone signal. Length and
- * width grow with signal strength, and the engine's jet is longer
+ * width grow with signal strength, and the nozzle's jet is longer
  * and wider than the thruster's.</p>
  */
 public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockEntity> {
@@ -66,13 +66,13 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
             return;
         }
 
-        boolean engine = state.getBlock() instanceof EngineBlock;
+        boolean nozzle = state.getBlock() instanceof NozzleBlock;
         Direction facing = state.getValue(AbstractThrusterBlock.FACING);
         double signalFactor = signal / 15.0;
 
-        // Engine: 2.1 -> 5.2 blocks. Thruster: 1.3 -> 3.2 blocks.
-        double length = (engine ? 2.1 : 1.3) + (engine ? 3.1 : 1.9) * signalFactor;
-        double width = engine ? 0.85 : 0.62;
+        // Nozzle: 2.1 -> 5.2 blocks. Thruster: 1.3 -> 3.2 blocks.
+        double length = (nozzle ? 2.1 : 1.3) + (nozzle ? 3.1 : 1.9) * signalFactor;
+        double width = nozzle ? 0.85 : 0.62;
 
         // Gentle flicker so the jet feels alive (no per-particle work).
         double phase = level.getGameTime() * 0.35 + partialTick * 0.35

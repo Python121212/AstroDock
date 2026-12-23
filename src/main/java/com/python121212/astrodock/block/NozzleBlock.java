@@ -8,9 +8,9 @@ import net.minecraft.core.Direction;
  * much larger nozzle, so it needs no gap-filling connection properties.
  * Its thrust strength is set at registration time.
  */
-public class EngineBlock extends AbstractThrusterBlock {
+public class NozzleBlock extends AbstractThrusterBlock {
 
-    public EngineBlock(Properties properties, double thrust) {
+    public NozzleBlock(Properties properties, double thrust) {
         super(properties, thrust);
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.SOUTH));
