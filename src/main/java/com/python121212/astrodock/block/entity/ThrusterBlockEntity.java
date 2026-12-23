@@ -4,7 +4,7 @@ import org.joml.Vector3d;
 
 import com.python121212.astrodock.AstroDock;
 import com.python121212.astrodock.Config;
-import com.python121212.astrodock.block.ThrusterBlock;
+import com.python121212.astrodock.block.AbstractThrusterBlock;
 
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Ticks a {@link ThrusterBlock}: while powered by redstone, applies a
+ * Ticks an {@link AbstractThrusterBlock}: while powered by redstone, applies a
  * continuous impulse to the containing sub-level along the block's FACING
  * direction (in plot space, so it rotates with the structure). Thrust is
  * proportional to the incoming signal strength and scaled by the body's
@@ -41,14 +41,14 @@ public class ThrusterBlockEntity extends BlockEntity {
             return;
         }
         BlockState state = this.getBlockState();
-        if (!(state.getBlock() instanceof ThrusterBlock thruster)) {
+        if (!(state.getBlock() instanceof AbstractThrusterBlock thruster)) {
             return;
         }
         int signal = level.getBestNeighborSignal(this.worldPosition);
         if (signal <= 0) {
             return;
         }
-        Direction facing = state.getValue(ThrusterBlock.FACING);
+        Direction facing = state.getValue(AbstractThrusterBlock.FACING);
 
         SubLevel containing = Sable.HELPER.getContaining(level, this.worldPosition);
         this.spawnExhaust(level, facing, containing);
