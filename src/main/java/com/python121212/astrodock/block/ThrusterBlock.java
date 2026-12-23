@@ -56,13 +56,14 @@ public class ThrusterBlock extends Block implements EntityBlock {
 
     @Override
     public VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
-        // The model is stepped and smaller than the cell: the body is
-        // ~12x12 (the engine is the full 16x16), the back plate and nozzle
-        // (collar / flange / tip) are inset further on every side, and the
-        // nozzle even sticks out of the cell. Occluding with the default
-        // full cube made the mesher cull neighbouring blocks' faces behind
-        // the inset steps, leaving see-through holes when a thruster is
-        // placed next to a wall, ground or another thruster.
+        // The body and back plate are full 16x16 so a thruster sits flush
+        // with neighbouring blocks like a wall segment, but the nozzle
+        // steps (collar / flange / tip) are inset on every side and even
+        // stick out of the cell (and are smaller than the engine's).
+        // Occluding with the default full cube made the mesher cull
+        // neighbouring blocks' faces behind the inset nozzle steps,
+        // leaving see-through holes when a thruster is placed next to a
+        // wall, ground or another thruster.
         // An empty occlusion shape keeps every neighbouring face drawn
         // (the model's own faces are still hidden by depth testing), and
         // lighting is unaffected since isOpaque is left untouched.
