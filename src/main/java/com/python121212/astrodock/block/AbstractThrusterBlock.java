@@ -28,7 +28,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * along their FACING direction (see {@link ThrusterBlockEntity}).
  * Subclasses register their own default state, since the connection-aware
  * {@link ThrusterBlock} has extra properties the full-size
- * {@link EngineBlock} does not.
+ * {@link NozzleBlock} does not.
  */
 public abstract class AbstractThrusterBlock extends Block implements EntityBlock {
     // Thrust direction (the direction the structure is pushed toward).

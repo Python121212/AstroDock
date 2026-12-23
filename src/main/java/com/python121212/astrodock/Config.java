@@ -26,7 +26,7 @@ public class Config {
             .define("taczIntegrationEnabled", true);
 
     public static final ModConfigSpec.DoubleValue THRUSTER_STRENGTH = BUILDER
-            .comment("Multiplier for thruster/engine thrust (1.0 = thruster 6 m/s^2, engine 24 m/s^2 at full redstone signal)")
+            .comment("Multiplier for thruster/nozzle thrust (1.0 = thruster 6 m/s^2, nozzle 24 m/s^2 at full redstone signal)")
             .defineInRange("thrusterStrength", 1.0, 0.0, 10.0);
 
     public static final ModConfigSpec.IntValue MAGIC_NUMBER = BUILDER

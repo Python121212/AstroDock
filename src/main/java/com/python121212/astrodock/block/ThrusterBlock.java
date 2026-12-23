@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 
 /**
- * The normal-size thruster, one size smaller than the engine (body
+ * The normal-size thruster, one size smaller than the nozzle (body
  * ~12x12). It fills the gap to a neighbouring block in each transverse
  * direction in which one is present — like a fence panel between posts
  * — including above and below. The {@code NORTH}/{@code SOUTH}/

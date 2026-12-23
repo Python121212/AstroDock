@@ -17,8 +17,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import com.python121212.astrodock.block.EngineBlock;
-import com.python121212.astrodock.block.EngineBlock;
+import com.python121212.astrodock.block.NozzleBlock;
+import com.python121212.astrodock.block.NozzleBlock;
 import com.python121212.astrodock.block.PhysicsAssemblerBlock;
 import com.python121212.astrodock.block.ThrusterBlock;
 import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
@@ -66,16 +66,16 @@ public class AstroDock {
             SuperGlueItem::new, new Item.Properties().durability(99));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PhysicsAssemblerBlockEntity>> PHYSICS_ASSEMBLER_TYPE = BLOCK_ENTITY_TYPES.register("physics_assembler",
             () -> BlockEntityType.Builder.of(PhysicsAssemblerBlockEntity::new, PHYSICS_ASSEMBLER.get()).build(null));
-    // Thruster (normal) and Engine (big high-output): redstone-powered blocks that push
+    // Thruster (normal) and Nozzle (big high-output): redstone-powered blocks that push
     // the physicalized structure they belong to along their FACING direction.
     public static final DeferredBlock<ThrusterBlock> THRUSTER = BLOCKS.registerBlock("thruster",
             properties -> new ThrusterBlock(properties.mapColor(MapColor.METAL).strength(3.0F, 6.0F).sound(SoundType.METAL), 6.0));
     public static final DeferredItem<BlockItem> THRUSTER_ITEM = ITEMS.registerSimpleBlockItem("thruster", THRUSTER);
-    public static final DeferredBlock<EngineBlock> ENGINE = BLOCKS.registerBlock("engine",
-            properties -> new EngineBlock(properties.mapColor(MapColor.METAL).strength(4.0F, 8.0F).sound(SoundType.METAL), 24.0));
-    public static final DeferredItem<BlockItem> ENGINE_ITEM = ITEMS.registerSimpleBlockItem("engine", ENGINE);
+    public static final DeferredBlock<NozzleBlock> NOZZLE = BLOCKS.registerBlock("nozzle",
+            properties -> new NozzleBlock(properties.mapColor(MapColor.METAL).strength(4.0F, 8.0F).sound(SoundType.METAL), 24.0));
+    public static final DeferredItem<BlockItem> NOZZLE_ITEM = ITEMS.registerSimpleBlockItem("nozzle", NOZZLE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ThrusterBlockEntity>> THRUSTER_TYPE = BLOCK_ENTITY_TYPES.register("thruster",
-            () -> BlockEntityType.Builder.of(ThrusterBlockEntity::new, THRUSTER.get(), ENGINE.get()).build(null));
+            () -> BlockEntityType.Builder.of(ThrusterBlockEntity::new, THRUSTER.get(), NOZZLE.get()).build(null));
 
     // Creates a creative tab with the id "astrodock:astrodock_tab" for the example item, that is placed after the combat tab
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ASTRODOCK_TAB = CREATIVE_MODE_TABS.register("astrodock_tab", () -> CreativeModeTab.builder()
@@ -86,7 +86,7 @@ public class AstroDock {
                 output.accept(PHYSICS_ASSEMBLER_ITEM.get());
                 output.accept(SUPER_GLUE.get());
                 output.accept(THRUSTER_ITEM.get());
-                output.accept(ENGINE_ITEM.get());
+                output.accept(NOZZLE_ITEM.get());
             }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
