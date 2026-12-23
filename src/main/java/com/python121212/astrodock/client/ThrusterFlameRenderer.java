@@ -38,11 +38,10 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>Only drawn while the block has a redstone signal. Length and
  * width grow with signal strength, and the nozzle's jet is longer
- * and wider than the thruster's. {@link #rendersOutsideBoundingBox}
- * returns {@code true} because the flame extends several blocks
- * past the block: without it the dispatcher culls the whole flame
- * as soon as the 1x1x1 block box leaves the camera frustum, even
- * while the flame itself is still on screen.</p>
+ * and wider than the thruster's. Every quad is emitted in both
+ * windings because the translucent render type culls back faces;
+ * a single winding would make the flame vanish whenever the
+ * camera looks at it from the other side.</p>
  */
 public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockEntity> {
     private static final ResourceLocation FLAME_TEXTURE =
@@ -56,11 +55,6 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
     private static final int FULL_BRIGHT = 0xF000F0;
 
     public ThrusterFlameRenderer(BlockEntityRendererProvider.Context context) {
-    }
-
-    @Override
-    public boolean rendersOutsideBoundingBox(ThrusterBlockEntity blockEntity) {
-        return true;
     }
 
     @Override
@@ -141,10 +135,17 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
         float vTo = (float) (to / totalLength);
         // Texture: v=0 (top of image) is the white-hot nozzle end,
         // v=1 (bottom) the transparent tail; u runs across the plane.
+        // Emit both windings: the translucent render type culls
+        // back faces, so a single winding would vanish whenever the
+        // camera looks at the flame from the other side.
         emit(consumer, matrix, aMinus, 0.0F, vFrom, planeNormal);
         emit(consumer, matrix, aPlus, 1.0F, vFrom, planeNormal);
         emit(consumer, matrix, bPlus, 1.0F, vTo, planeNormal);
         emit(consumer, matrix, bMinus, 0.0F, vTo, planeNormal);
+        emit(consumer, matrix, aMinus, 0.0F, vFrom, planeNormal.negate());
+        emit(consumer, matrix, bMinus, 0.0F, vTo, planeNormal.negate());
+        emit(consumer, matrix, bPlus, 1.0F, vTo, planeNormal.negate());
+        emit(consumer, matrix, aPlus, 1.0F, vFrom, planeNormal.negate());
     }
 
     private static void emit(VertexConsumer consumer, Matrix4f matrix, Vec3 position,
