@@ -13,6 +13,7 @@ import com.python121212.astrodock.block.entity.ThrusterBlockEntity;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
@@ -41,12 +42,12 @@ import net.minecraft.world.phys.Vec3;
 public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockEntity> {
     private static final ResourceLocation FLAME_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "textures/flame_jet.png");
-    private static final RenderType FLAME_TYPE = RenderType.entityTranslucentNoCull(FLAME_TEXTURE);
+    private static final RenderType FLAME_TYPE = RenderType.entityTranslucent(FLAME_TEXTURE, true);
     // Flames are self-illuminating: ignore block light so the core
     // stays white-hot even in shadow.
     private static final int FULL_BRIGHT = 0xF000F0;
 
-    public ThrusterFlameRenderer(BlockEntityRenderer.Context context) {
+    public ThrusterFlameRenderer(BlockEntityRendererProvider.Context context) {
     }
 
     @Override
