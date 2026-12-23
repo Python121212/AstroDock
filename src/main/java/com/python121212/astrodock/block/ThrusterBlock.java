@@ -6,6 +6,7 @@ import com.python121212.astrodock.block.entity.ThrusterBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -18,6 +19,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * A directional thruster: while it receives a redstone signal, it pushes
@@ -49,6 +52,20 @@ public class ThrusterBlock extends Block implements EntityBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING);
+    }
+
+    @Override
+    public VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
+        // The model is stepped: the back plate and body fill the whole block
+        // transversely, but the nozzle (collar / flange / tip) is inset on
+        // every side and even sticks out of the cell. Occluding with the
+        // default full cube made the mesher cull neighbouring blocks' faces
+        // behind the inset nozzle steps, leaving see-through holes when a
+        // thruster is placed next to a wall, ground or another thruster.
+        // An empty occlusion shape keeps every neighbouring face drawn
+        // (the model's own faces are still hidden by depth testing), and
+        // lighting is unaffected since isOpaque is left untouched.
+        return Shapes.empty();
     }
 
     @Override
