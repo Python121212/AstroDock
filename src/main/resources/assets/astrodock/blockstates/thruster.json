@@ -1,27 +1,293 @@
 {
-  "variants": {
-    "facing=down": {
-      "model": "astrodock:block/thruster",
-      "x": 90
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "astrodock:block/thruster"
+      }
     },
-    "facing=up": {
-      "model": "astrodock:block/thruster",
-      "x": 270
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "astrodock:block/thruster",
+        "y": 180
+      }
     },
-    "facing=north": {
-      "model": "astrodock:block/thruster"
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "astrodock:block/thruster",
+        "y": 90
+      }
     },
-    "facing=south": {
-      "model": "astrodock:block/thruster",
-      "y": 180
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "astrodock:block/thruster",
+        "y": 270
+      }
     },
-    "facing=west": {
-      "model": "astrodock:block/thruster",
-      "y": 270
+    {
+      "when": {
+        "facing": "up"
+      },
+      "apply": {
+        "model": "astrodock:block/thruster",
+        "x": 270
+      }
     },
-    "facing=east": {
-      "model": "astrodock:block/thruster",
-      "y": 90
+    {
+      "when": {
+        "facing": "down"
+      },
+      "apply": {
+        "model": "astrodock:block/thruster",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "east": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_px"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "west": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_px",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "south": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_px",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "north": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_px",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "east": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_px",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "east": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_px",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "west": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_pm"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "east": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_pm",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "north": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_pm",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "south": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_pm",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "west": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_pm",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "west": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_pm",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "up": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_py"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "up": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_py",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "up": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_py",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "up": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_py",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "south": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_py",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "north": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_py",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "down": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_ym"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "down": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_ym",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "down": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_ym",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "down": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_ym",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "north": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_ym",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "south": true
+      },
+      "apply": {
+        "model": "astrodock:block/thruster_fill_ym",
+        "x": 90
+      }
     }
-  }
+  ]
 }

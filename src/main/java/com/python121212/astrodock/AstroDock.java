@@ -17,6 +17,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import com.python121212.astrodock.block.EngineBlock;
+import com.python121212.astrodock.block.EngineBlock;
 import com.python121212.astrodock.block.PhysicsAssemblerBlock;
 import com.python121212.astrodock.block.ThrusterBlock;
 import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
@@ -69,8 +71,8 @@ public class AstroDock {
     public static final DeferredBlock<ThrusterBlock> THRUSTER = BLOCKS.registerBlock("thruster",
             properties -> new ThrusterBlock(properties.mapColor(MapColor.METAL).strength(3.0F, 6.0F).sound(SoundType.METAL), 6.0));
     public static final DeferredItem<BlockItem> THRUSTER_ITEM = ITEMS.registerSimpleBlockItem("thruster", THRUSTER);
-    public static final DeferredBlock<ThrusterBlock> ENGINE = BLOCKS.registerBlock("engine",
-            properties -> new ThrusterBlock(properties.mapColor(MapColor.METAL).strength(4.0F, 8.0F).sound(SoundType.METAL), 24.0));
+    public static final DeferredBlock<EngineBlock> ENGINE = BLOCKS.registerBlock("engine",
+            properties -> new EngineBlock(properties.mapColor(MapColor.METAL).strength(4.0F, 8.0F).sound(SoundType.METAL), 24.0));
     public static final DeferredItem<BlockItem> ENGINE_ITEM = ITEMS.registerSimpleBlockItem("engine", ENGINE);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ThrusterBlockEntity>> THRUSTER_TYPE = BLOCK_ENTITY_TYPES.register("thruster",
             () -> BlockEntityType.Builder.of(ThrusterBlockEntity::new, THRUSTER.get(), ENGINE.get()).build(null));
