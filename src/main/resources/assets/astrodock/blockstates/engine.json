@@ -2,11 +2,11 @@
   "variants": {
     "facing=down": {
       "model": "astrodock:block/engine",
-      "x": 270
+      "x": 90
     },
     "facing=up": {
       "model": "astrodock:block/engine",
-      "x": 90
+      "x": 270
     },
     "facing=north": {
       "model": "astrodock:block/engine"
@@ -17,11 +17,11 @@
     },
     "facing=west": {
       "model": "astrodock:block/engine",
-      "y": 90
+      "y": 270
     },
     "facing=east": {
       "model": "astrodock:block/engine",
-      "y": 270
+      "y": 90
     }
   }
 }
