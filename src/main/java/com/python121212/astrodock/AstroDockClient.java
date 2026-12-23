@@ -2,6 +2,7 @@ package com.python121212.astrodock;
 
 import com.python121212.astrodock.client.GlueClientEvents;
 import com.python121212.astrodock.client.PhysicsHitClientEvents;
+import com.python121212.astrodock.client.ThrusterFlameRenderer;
 
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
@@ -10,6 +11,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
@@ -34,6 +36,12 @@ public class AstroDockClient {
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onLeftClickBlock);
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onClientTick);
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onRenderLevel);
+    }
+
+    @SubscribeEvent
+    static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        // Jet flame mesh for both thrusters and engines (particle-free).
+        event.registerBlockEntityRenderer(AstroDock.THRUSTER_TYPE.get(), ThrusterFlameRenderer::new);
     }
 
     @SubscribeEvent
