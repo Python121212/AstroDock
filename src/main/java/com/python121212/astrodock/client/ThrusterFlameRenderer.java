@@ -142,10 +142,10 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
         emit(consumer, matrix, aPlus, 1.0F, vFrom, planeNormal);
         emit(consumer, matrix, bPlus, 1.0F, vTo, planeNormal);
         emit(consumer, matrix, bMinus, 0.0F, vTo, planeNormal);
-        emit(consumer, matrix, aMinus, 0.0F, vFrom, planeNormal.negate());
-        emit(consumer, matrix, bMinus, 0.0F, vTo, planeNormal.negate());
-        emit(consumer, matrix, bPlus, 1.0F, vTo, planeNormal.negate());
-        emit(consumer, matrix, aPlus, 1.0F, vFrom, planeNormal.negate());
+        emit(consumer, matrix, aMinus, 0.0F, vFrom, planeNormal.scale(-1.0));
+        emit(consumer, matrix, bMinus, 0.0F, vTo, planeNormal.scale(-1.0));
+        emit(consumer, matrix, bPlus, 1.0F, vTo, planeNormal.scale(-1.0));
+        emit(consumer, matrix, aPlus, 1.0F, vFrom, planeNormal.scale(-1.0));
     }
 
     private static void emit(VertexConsumer consumer, Matrix4f matrix, Vec3 position,
