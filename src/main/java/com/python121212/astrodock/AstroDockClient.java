@@ -2,6 +2,7 @@ package com.python121212.astrodock;
 
 import com.python121212.astrodock.client.GlueClientEvents;
 import com.python121212.astrodock.client.PhysicsHitClientEvents;
+import com.python121212.astrodock.client.ThrusterFlameClientEvents;
 
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
@@ -28,6 +29,9 @@ public class AstroDockClient {
         // Punching / hold-to-break handling for physicalized blocks
         NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onLeftClickBlock);
         NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onClientTick);
+
+        // Jet flame for powered thrusters and engines
+        NeoForge.EVENT_BUS.addListener(ThrusterFlameClientEvents::onClientTick);
 
         // Super Glue area selection, outlines and removal
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onMouseButtonPre);
