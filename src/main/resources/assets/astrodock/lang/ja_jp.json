@@ -24,5 +24,12 @@
   "astrodock.configuration.items": "アイテムリスト",
   "astrodock.configuration.logDirtBlock": "土ブロックをログ出力",
   "astrodock.configuration.magicNumberIntroduction": "マジックナンバーの文",
-  "astrodock.configuration.magicNumber": "マジックナンバー"
+  "astrodock.configuration.magicNumber": "マジックナンバー",
+  "astrodock.message.space.entered": "宇宙空間に入りました",
+  "astrodock.message.space.vacuum": "真空領域です。酸素がありません！",
+  "astrodock.message.space.left": "大気圏内に戻りました",
+  "astrodock.configuration.spaceEnabled": "宇宙環境を有効化",
+  "astrodock.configuration.spaceHeight": "宇宙になる高さ",
+  "astrodock.configuration.vacuumHeight": "真空になる高さ",
+  "astrodock.configuration.subLevelCounterGravity": "宇宙で相殺するサブレベルの重力量"
 }
