@@ -35,6 +35,14 @@ public class ThrusterBlockEntity extends BlockEntity {
     // Seconds per tick, to convert acceleration into a per-tick impulse.
     private static final double TICK_SECONDS = 0.05;
 
+    /**
+     * Client-side only: the game time of the last tick the flame was
+     * seen in the player's view. The flame renderer keeps drawing a
+     * fading flame for a few seconds after the block leaves the
+     * view instead of popping out instantly.
+     */
+    public long lastFlameSeenTick = -1000L;
+
     public ThrusterBlockEntity(BlockPos pos, BlockState state) {
         super(AstroDock.THRUSTER_TYPE.get(), pos, state);
     }
