@@ -1,0 +1,31 @@
+{
+  "type": "astrodock:space",
+  "generator": {
+    "type": "minecraft:flat",
+    "biome": "minecraft:the_void",
+    "settings": {
+      "layers": [
+        {
+          "blocks": [
+            {
+              "name": "minecraft:air"
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "features": [],
+      "structures": [],
+      "surface_builder": {
+        "type": "minecraft:flat_surface",
+        "bedrock": {
+          "block": "minecraft:air"
+        },
+        "stone": {
+          "block": "minecraft:air"
+        }
+      },
+      "sea_level": 0
+    }
+  }
+}

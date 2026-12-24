@@ -1,0 +1,22 @@
+{
+  "ambient_light": 0.0,
+  "clouds": {
+    "height": 999999.0,
+    "color": 0
+  },
+  "coordinate_scale": 1.0,
+  "effects": "minecraft:the_end",
+  "has_ceiling": false,
+  "has_rails": false,
+  "has_skylight": true,
+  "height": 256,
+  "logical_height": 256,
+  "min_y": 0,
+  "monster_spawn_block_light_threshold": 0,
+  "monster_spawn_light_weight": 0.0,
+  "natural": false,
+  "piggyback": false,
+  "respawn_anchor_works": false,
+  "ultrawarm": false,
+  "ultralight": false
+}

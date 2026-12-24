@@ -24,5 +24,6 @@
   "astrodock.message.physics_assembler.too_fast": "Too fast to disassemble - let it come to rest first",
   "astrodock.message.physics_assembler.out_of_world": "Too far out of the world to disassemble",
   "astrodock.message.physics_assembler.too_far_from_ground": "Too far from the ground to disassemble - try near the ground",
-  "astrodock.message.physics_assembler.could_not_align": "Could not align the body to disassemble"
+  "astrodock.message.physics_assembler.could_not_align": "Could not align the body to disassemble",
+  "message.astrodock.space_player_only": "Moved without the ship. Install Dimensional Sable to bring ships along."
 }

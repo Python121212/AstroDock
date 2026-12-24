@@ -24,5 +24,6 @@
   "astrodock.configuration.items": "アイテムリスト",
   "astrodock.configuration.logDirtBlock": "土ブロックをログ出力",
   "astrodock.configuration.magicNumberIntroduction": "マジックナンバーの文",
-  "astrodock.configuration.magicNumber": "マジックナンバー"
+  "astrodock.configuration.magicNumber": "マジックナンバー",
+  "message.astrodock.space_player_only": "船なしで移動しました。Dimensional Sable を入れると船ごと移動します。"
 }

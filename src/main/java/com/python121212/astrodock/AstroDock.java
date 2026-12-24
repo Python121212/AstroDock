@@ -27,6 +27,7 @@ import com.python121212.astrodock.integration.TaczBulletIntegration;
 import com.python121212.astrodock.item.SuperGlueItem;
 import com.python121212.astrodock.network.SubLevelHitPackets;
 import com.python121212.astrodock.physics.FallSoundEvents;
+import com.python121212.astrodock.space.SpaceEvents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -105,6 +106,9 @@ public class AstroDock {
 
         // Landing/thud sounds whose volume follows speed, tumbling and mass
         NeoForge.EVENT_BUS.addListener(FallSoundEvents::onServerTick);
+
+        // Space dimension: launch / return transitions and planet generation
+        NeoForge.EVENT_BUS.addListener(SpaceEvents::onServerTick);
 
         // Optional TaCZ integration (official NeoForge 1.21.1). The
         // integration class is only loaded when TaCZ is present, so

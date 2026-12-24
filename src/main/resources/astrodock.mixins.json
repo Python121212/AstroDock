@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "com.python121212.astrodock.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "1.0",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "mixins": [
+    "EntityGravityMixin"
+  ]
+}
