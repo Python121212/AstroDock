@@ -5,7 +5,9 @@ import java.util.Random;
 import com.python121212.astrodock.AstroDock;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -69,7 +71,7 @@ public final class SpacePlanets {
         // Load every chunk the sphere touches before writing into it.
         for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
             for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
-                level.getChunkAt(chunkX, chunkZ);
+                level.getChunkAt(new ChunkPos(chunkX, chunkZ));
             }
         }
         for (int x = minX; x <= maxX; x++) {

@@ -24,16 +24,16 @@ import net.minecraft.world.entity.Entity;
 public class EntityGravityMixin {
     @Inject(method = "getGravity", at = @At("HEAD"), cancellable = true)
     private void astrodock$zeroGravity(CallbackInfoReturnable<Double> cir) {
-        if (this instanceof Entity entity && entity.level() != null
-                && entity.level().dimension().equals(SpaceDimensions.SPACE_KEY)) {
+        Entity entity = (Entity) (Object) this;
+        if (entity.level() != null && entity.level().dimension().equals(SpaceDimensions.SPACE_KEY)) {
             cir.setReturnValue(0.0);
         }
     }
 
     @Inject(method = "getFinalGravity", at = @At("HEAD"), cancellable = true)
     private void astrodock$zeroFinalGravity(CallbackInfoReturnable<Double> cir) {
-        if (this instanceof Entity entity && entity.level() != null
-                && entity.level().dimension().equals(SpaceDimensions.SPACE_KEY)) {
+        Entity entity = (Entity) (Object) this;
+        if (entity.level() != null && entity.level().dimension().equals(SpaceDimensions.SPACE_KEY)) {
             cir.setReturnValue(0.0);
         }
     }
