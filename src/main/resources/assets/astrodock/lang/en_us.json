@@ -24,5 +24,12 @@
   "astrodock.message.physics_assembler.too_fast": "Too fast to disassemble - let it come to rest first",
   "astrodock.message.physics_assembler.out_of_world": "Too far out of the world to disassemble",
   "astrodock.message.physics_assembler.too_far_from_ground": "Too far from the ground to disassemble - try near the ground",
-  "astrodock.message.physics_assembler.could_not_align": "Could not align the body to disassemble"
+  "astrodock.message.physics_assembler.could_not_align": "Could not align the body to disassemble",
+  "astrodock.message.space.entered": "Entered space",
+  "astrodock.message.space.vacuum": "Vacuum - no oxygen!",
+  "astrodock.message.space.left": "Back in the atmosphere",
+  "astrodock.configuration.spaceEnabled": "Enable space environment",
+  "astrodock.configuration.spaceHeight": "Space altitude",
+  "astrodock.configuration.vacuumHeight": "Vacuum altitude",
+  "astrodock.configuration.subLevelCounterGravity": "Sub-level counter-gravity in space"
 }
