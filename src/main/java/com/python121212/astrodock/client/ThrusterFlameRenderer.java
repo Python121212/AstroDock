@@ -185,14 +185,14 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
         Vec3 c = center.add(u.scale(halfWidth)).add(v.scale(halfWidth));
         Vec3 d = center.add(u.scale(-halfWidth)).add(v.scale(halfWidth));
         // Both windings (back-face culling), radial texture.
-        emit(consumer, matrix, a, 0.0F, 0.0F, axis);
-        emit(consumer, matrix, b, 1.0F, 0.0F, axis);
-        emit(consumer, matrix, c, 1.0F, 1.0F, axis);
-        emit(consumer, matrix, d, 0.0F, 1.0F, axis);
-        emit(consumer, matrix, a, 0.0F, 0.0F, axis.scale(-1.0));
-        emit(consumer, matrix, d, 0.0F, 1.0F, axis.scale(-1.0));
-        emit(consumer, matrix, c, 1.0F, 1.0F, axis.scale(-1.0));
-        emit(consumer, matrix, b, 1.0F, 0.0F, axis.scale(-1.0));
+        emit(consumer, matrix, a, 0.0F, 0.0F, axis, alpha);
+        emit(consumer, matrix, b, 1.0F, 0.0F, axis, alpha);
+        emit(consumer, matrix, c, 1.0F, 1.0F, axis, alpha);
+        emit(consumer, matrix, d, 0.0F, 1.0F, axis, alpha);
+        emit(consumer, matrix, a, 0.0F, 0.0F, axis.scale(-1.0), alpha);
+        emit(consumer, matrix, d, 0.0F, 1.0F, axis.scale(-1.0), alpha);
+        emit(consumer, matrix, c, 1.0F, 1.0F, axis.scale(-1.0), alpha);
+        emit(consumer, matrix, b, 1.0F, 0.0F, axis.scale(-1.0), alpha);
     }
 
     /**
