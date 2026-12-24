@@ -48,8 +48,11 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
             ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "textures/flame_jet.png");
     private static final ResourceLocation FLAME_CORE_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "textures/flame_core.png");
+    private static final ResourceLocation FLAME_DISC_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "textures/flame_disc.png");
     private static final RenderType FLAME_TYPE = RenderType.entityTranslucent(FLAME_TEXTURE, true);
     private static final RenderType FLAME_CORE_TYPE = RenderType.entityTranslucent(FLAME_CORE_TEXTURE, true);
+    private static final RenderType FLAME_DISC_TYPE = RenderType.entityTranslucent(FLAME_DISC_TEXTURE, false);
     // Flames are self-illuminating: ignore block light so the core
     // stays white-hot even in shadow.
     private static final int FULL_BRIGHT = 0xF000F0;
@@ -129,6 +132,32 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
             emitSegment(core, matrix, mouth, axis, dir, 0.0, 0.50 * coreLength, coreWidth, coreWidth * 1.50, coreLength);
             emitSegment(core, matrix, mouth, axis, dir, 0.50 * coreLength, coreLength, coreWidth * 1.50, coreWidth * 0.50, coreLength);
         }
+        // Cross-section fins: quads perpendicular to the axis. Every
+        // plane above contains the axis, so looking along it (e.g.
+        // straight down at a vertical flame) makes them edge-on and
+        // the flame vanishes. The fins fill that view with a glowing
+        // disc; from the side they are only thin lines.
+        VertexConsumer discs = bufferSource.getBuffer(FLAME_DISC_TYPE);
+        emitDisc(discs, matrix, mouth, axis, u, v, 0.30 * length, baseWidth * 1.85);
+        emitDisc(discs, matrix, mouth, axis, u, v, 0.55 * length, baseWidth * 1.52);
+    }
+
+    private static void emitDisc(VertexConsumer consumer, Matrix4f matrix, Vec3 mouth,
+                                  Vec3 axis, Vec3 u, Vec3 v, double distance, double halfWidth) {
+        Vec3 center = mouth.add(axis.scale(distance));
+        Vec3 a = center.add(u.scale(-halfWidth)).add(v.scale(-halfWidth));
+        Vec3 b = center.add(u.scale(halfWidth)).add(v.scale(-halfWidth));
+        Vec3 c = center.add(u.scale(halfWidth)).add(v.scale(halfWidth));
+        Vec3 d = center.add(u.scale(-halfWidth)).add(v.scale(halfWidth));
+        // Both windings (back-face culling), radial texture.
+        emit(consumer, matrix, a, 0.0F, 0.0F, axis);
+        emit(consumer, matrix, b, 1.0F, 0.0F, axis);
+        emit(consumer, matrix, c, 1.0F, 1.0F, axis);
+        emit(consumer, matrix, d, 0.0F, 1.0F, axis);
+        emit(consumer, matrix, a, 0.0F, 0.0F, axis.scale(-1.0));
+        emit(consumer, matrix, d, 0.0F, 1.0F, axis.scale(-1.0));
+        emit(consumer, matrix, c, 1.0F, 1.0F, axis.scale(-1.0));
+        emit(consumer, matrix, b, 1.0F, 0.0F, axis.scale(-1.0));
     }
 
     private static void emitSegment(VertexConsumer consumer, Matrix4f matrix, Vec3 mouth,
