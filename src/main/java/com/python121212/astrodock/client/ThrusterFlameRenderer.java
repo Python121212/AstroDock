@@ -203,20 +203,17 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
      * of the screen.
      */
     private static boolean isInView(BlockPos pos) {
-        var camera = Minecraft.getInstance().gameRenderer.getCamera();
-        Vec3 cameraPos = camera.getPosition();
+        var player = Minecraft.getInstance().player;
+        if (player == null) {
+            return true;
+        }
+        Vec3 cameraPos = player.getEyePosition(1.0F);
         Vec3 toBlock = Vec3.atCenterOf(pos).subtract(cameraPos);
         double distanceSq = toBlock.lengthSqr();
         if (distanceSq < 1.0E-6) {
             return true;
         }
-        double yaw = Math.toRadians(camera.getYRot());
-        double pitch = Math.toRadians(camera.getXRot());
-        Vec3 look = new Vec3(
-                -Math.sin(yaw) * Math.cos(pitch),
-                -Math.sin(pitch),
-                Math.cos(yaw) * Math.cos(pitch));
-        double dot = toBlock.normalize().dot(look);
+        double dot = toBlock.normalize().dot(player.getLookAngle());
         return dot > -0.17; // within ~100 degrees of the look direction
     }
 
