@@ -64,6 +64,6 @@ public final class SpaceSkyClientEvents {
         float scale = 1.0F - f * 0.95F;
         event.setFarPlaneDistance(event.getFarPlaneDistance() * scale);
         event.setNearPlaneDistance(event.getNearPlaneDistance() * scale);
-        event.setCancelled(true);
+        event.setCanceled(true);
     }
 }
