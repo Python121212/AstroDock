@@ -93,12 +93,14 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
         baseWidth *= 1.0 + 0.06 * Math.sin(phase * 1.7);
 
         // Start the flame just inside the nozzle tip opening (the
-        // tip is at 20/16 past the block corner along the exhaust
+        // tip is at 20/16 past the block centre along the exhaust
         // axis -FACING) so it visibly emerges from the opening,
         // centered on the nozzle instead of starting in mid-air.
+        // The local origin is the block corner, so the axis must run
+        // through the block centre (0.5, 0.5, 0.5), not the corner.
         var normal = facing.getNormal();
         Vec3 axis = new Vec3(-normal.getX(), -normal.getY(), -normal.getZ());
-        Vec3 mouth = axis.scale(1.22);
+        Vec3 mouth = new Vec3(0.5, 0.5, 0.5).add(axis.scale(1.22));
         Vec3 ref = Math.abs(axis.y) > 0.9 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
         Vec3 u = axis.cross(ref).normalize();
         Vec3 v = axis.cross(u).normalize();
