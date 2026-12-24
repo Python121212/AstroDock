@@ -79,47 +79,53 @@ public class ThrusterFlameRenderer implements BlockEntityRenderer<ThrusterBlockE
 
         // Nozzle: 2.1 -> 5.2 blocks. Thruster: 1.3 -> 3.2 blocks.
         double length = (nozzle ? 2.1 : 1.3) + (nozzle ? 3.1 : 1.9) * signalFactor;
-        double width = nozzle ? 0.85 : 0.62;
+        // Base width matches the nozzle tip opening (tip element is
+        // 7.8/16 for the nozzle, 5.1/16 for the thruster). A wider
+        // base stuck out through the nozzle walls and read as a flat
+        // lid floating above the tip.
+        double baseWidth = nozzle ? 0.48 : 0.32;
 
         // Gentle flicker so the jet feels alive (no per-particle work).
         double phase = level.getGameTime() * 0.35 + partialTick * 0.35
                 + blockEntity.getBlockPos().getX() * 0.7
                 + blockEntity.getBlockPos().getZ() * 1.3;
         length *= 1.0 + 0.06 * Math.sin(phase);
-        width *= 1.0 + 0.06 * Math.sin(phase * 1.7);
+        baseWidth *= 1.0 + 0.06 * Math.sin(phase * 1.7);
 
-        // Start the flame inside the nozzle tube (the tip is at
-        // 20/16 past the block corner along the exhaust axis
-        // -FACING) so it visibly emerges from the opening instead
-        // of starting in mid-air with a gap.
+        // Start the flame just inside the nozzle tip opening (the
+        // tip is at 20/16 past the block corner along the exhaust
+        // axis -FACING) so it visibly emerges from the opening,
+        // centered on the nozzle instead of starting in mid-air.
         var normal = facing.getNormal();
         Vec3 axis = new Vec3(-normal.getX(), -normal.getY(), -normal.getZ());
-        Vec3 mouth = axis.scale(1.05);
+        Vec3 mouth = axis.scale(1.22);
         Vec3 ref = Math.abs(axis.y) > 0.9 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
         Vec3 u = axis.cross(ref).normalize();
         Vec3 v = axis.cross(u).normalize();
 
         Matrix4f matrix = poseStack.last().pose();
-        // Outer plume: six planes, three segments each, so the
-        // silhouette widens, holds and then tapers smoothly.
+        // Outer plume: six planes, three segments each. The base
+        // matches the nozzle opening, then the plume flares out
+        // quickly, holds and tapers smoothly.
         VertexConsumer outer = bufferSource.getBuffer(FLAME_TYPE);
         for (int plane = 0; plane < 6; plane++) {
             double angle = plane * Math.PI / 3.0 + 0.05 * Math.sin(phase + plane * 1.3);
             Vec3 dir = u.scale(Math.cos(angle)).add(v.scale(Math.sin(angle))).normalize();
-            emitSegment(outer, matrix, mouth, axis, dir, 0.0, 0.35 * length, width, width * 1.30, length);
-            emitSegment(outer, matrix, mouth, axis, dir, 0.35 * length, 0.70 * length, width * 1.30, width * 1.05, length);
-            emitSegment(outer, matrix, mouth, axis, dir, 0.70 * length, length, width * 1.05, width * 0.25, length);
+            emitSegment(outer, matrix, mouth, axis, dir, 0.0, 0.25 * length, baseWidth, baseWidth * 1.90, length);
+            emitSegment(outer, matrix, mouth, axis, dir, 0.25 * length, 0.60 * length, baseWidth * 1.90, baseWidth * 1.45, length);
+            emitSegment(outer, matrix, mouth, axis, dir, 0.60 * length, length, baseWidth * 1.45, baseWidth * 0.30, length);
         }
         // Hot core: four narrower planes, offset by half a step from
         // the outer ones, in a whiter texture. It fills the middle
         // so the jet reads as one solid flame, not a hollow ring.
-        double coreLength = 0.65 * length;
+        double coreWidth = baseWidth * 0.62;
+        double coreLength = 0.60 * length;
         VertexConsumer core = bufferSource.getBuffer(FLAME_CORE_TYPE);
         for (int plane = 0; plane < 4; plane++) {
             double angle = plane * Math.PI / 2.0 + Math.PI / 12.0 + 0.05 * Math.sin(phase + plane * 1.3);
             Vec3 dir = u.scale(Math.cos(angle)).add(v.scale(Math.sin(angle))).normalize();
-            emitSegment(core, matrix, mouth, axis, dir, 0.0, 0.50 * coreLength, width * 0.55, width * 0.75, coreLength);
-            emitSegment(core, matrix, mouth, axis, dir, 0.50 * coreLength, coreLength, width * 0.75, width * 0.30, coreLength);
+            emitSegment(core, matrix, mouth, axis, dir, 0.0, 0.50 * coreLength, coreWidth, coreWidth * 1.50, coreLength);
+            emitSegment(core, matrix, mouth, axis, dir, 0.50 * coreLength, coreLength, coreWidth * 1.50, coreWidth * 0.50, coreLength);
         }
     }
 
