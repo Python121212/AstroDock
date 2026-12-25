@@ -42,22 +42,6 @@ public class Config {
             .comment("A list of items to log on common setup.")
             .defineListAllowEmpty("items", List.of("minecraft:iron_ingot"), () -> "", Config::validateItemName);
 
-    public static final ModConfigSpec.BooleanValue SPACE_ENABLED = BUILDER
-            .comment("Whether the altitude-based space environment is active (same world, no dimension loading: space above spaceHeight)")
-            .define("spaceEnabled", true);
-
-    public static final ModConfigSpec.IntValue SPACE_HEIGHT = BUILDER
-            .comment("Block Y at/above which the space environment applies: zero gravity for players and counter-gravity impulses for physicalized sub-levels/ships. Same world, no loading.")
-            .defineInRange("spaceHeight", 10000, 0, Integer.MAX_VALUE);
-
-    public static final ModConfigSpec.IntValue VACUUM_HEIGHT = BUILDER
-            .comment("Block Y at/above which it is a vacuum (no breathable air; players lose air). Should be >= spaceHeight.")
-            .defineInRange("vacuumHeight", 20000, 0, Integer.MAX_VALUE);
-
-    public static final ModConfigSpec.DoubleValue SUB_LEVEL_COUNTER_GRAVITY = BUILDER
-            .comment("Gravity (m/s^2) cancelled for sub-levels in space. Tune if ships slowly sink or rise in space.")
-            .defineInRange("subLevelCounterGravity", 9.81, 0.0, 30.0);
-
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private static boolean validateItemName(final Object obj) {
