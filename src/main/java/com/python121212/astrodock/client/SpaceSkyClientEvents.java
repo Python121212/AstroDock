@@ -34,11 +34,9 @@ public final class SpaceSkyClientEvents {
         if (factor <= 0.0) {
             return;
         }
-        Vector3f original = event.getFogColor();
         float keep = 1.0F - (float) factor;
-        event.setFogColor(new Vector3f(
-                original.x * keep,
-                original.y * keep,
-                original.z * keep));
+        event.setRed(event.getRed() * keep);
+        event.setGreen(event.getGreen() * keep);
+        event.setBlue(event.getBlue() * keep);
     }
 }

@@ -20,6 +20,7 @@ import com.python121212.astrodock.space.SpaceZones;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -103,7 +104,7 @@ public final class PlanetRenderer {
             return;
         }
 
-        float partial = event.getPartialTick();
+        float partial = event.getPartialTick().getRealtimeDeltaTicks();
         Vec3 cameraPos = mc.gameRenderer.getMainCamera().getPosition();
         double playerY = mc.player.getY();
 
