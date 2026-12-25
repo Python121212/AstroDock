@@ -22,12 +22,5 @@
   "astrodock.configuration.section.astrodock.common.toml": "AstroDock の設定",
   "astrodock.configuration.section.astrodock.common.toml.title": "AstroDock の設定",
   "astrodock.configuration.taczIntegrationEnabled": "TaCZ連携（弾で押す／壊す）を有効化",
-  "astrodock.configuration.thrusterStrength": "スラスター／ノズルの推力倍率",
-  "astrodock.configuration.spaceEnabled": "宇宙環境（高度ゾーン・重力・真空）を有効化",
-  "astrodock.configuration.subLevelCounterGravity": "宇宙で船（サブレベル）にかける重力相殺（m/s²）",
-  "astrodock.message.space.troposphere": "対流圏〜成層圏手前にいます",
-  "astrodock.message.space.stratosphere": "成層圏に入りました",
-  "astrodock.message.space.middle": "中間圏〜熱圏に入りました",
-  "astrodock.message.space.exosphere": "外気圏に入りました（大気圏離脱直前）",
-  "astrodock.message.space.space": "宇宙空間に入りました（無重力・真空）"
+  "astrodock.configuration.thrusterStrength": "スラスター／ノズルの推力倍率"
 }
