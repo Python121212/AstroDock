@@ -37,6 +37,7 @@ jobs:
           cat build.log
           if [ $status -ne 0 ]; then
             grep -E "error:|FAILED|Could not|What went wrong|Execution failed|Caused by:|cannot find symbol|incompatible types" build.log | head -n 60 | while IFS= read -r line; do echo "::error::$line"; done
+            { echo "## Build errors"; echo '```'; grep -A4 -E "error:" build.log | head -n 250; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             exit $status
           fi
 

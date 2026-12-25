@@ -7,6 +7,7 @@ import org.joml.Vector3f;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -20,7 +21,6 @@ import com.python121212.astrodock.space.SpaceZones;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -155,8 +155,8 @@ public final class PlanetRenderer {
         Vec3 center = cameraPos.add(toCenter.scale(scale));
         double radius = trueRadius * scale;
 
-        BufferBuilder builder = Tessellator.getInstance().getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        BufferBuilder builder = new BufferBuilder(new ByteBufferBuilder(1 << 15),
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         VertexConsumer consumer = builder;
 
         double cosRot = Math.cos(rotationY);
@@ -235,8 +235,8 @@ public final class PlanetRenderer {
     }
 
     private static void drawStars(Matrix4f matrix, Vec3 cameraPos, double alpha) {
-        BufferBuilder builder = Tessellator.getInstance().getBuilder();
-        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        BufferBuilder builder = new BufferBuilder(new ByteBufferBuilder(1 << 15),
+                VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         VertexConsumer consumer = builder;
 
         for (double[] star : STARS) {
