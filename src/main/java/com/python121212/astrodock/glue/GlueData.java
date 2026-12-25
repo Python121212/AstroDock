@@ -105,6 +105,17 @@ public final class GlueData {
         this.load();
     }
 
+    /**
+     * Drops every cached dimension. The cache is keyed by dimension id
+     * only, so without this a different world opened in the same JVM
+     * (single player switching saves, or a new server run) would inherit
+     * the previous world's areas and keep writing them to its old file.
+     * Called when the server stops.
+     */
+    public static void clearAll() {
+        BY_DIMENSION.clear();
+    }
+
     public static GlueData get(ServerLevel level) {
         ResourceLocation dimension = level.dimension().location();
         return BY_DIMENSION.computeIfAbsent(dimension,
