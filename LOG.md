@@ -609,3 +609,13 @@
 - ユーザー指摘（スクリーンショット）: Y=17,438 で「宇宙空間に入りました」は出たが空が明るすぎる。
 - 修正: クライアント側に `SpaceSkyClientEvents` を追加。プレイヤーの高度が `spaceHeight`（既定10,000）から `vacuumHeight`（既定20,000）へ上がるにつれて滑らかに、フォグ色を黒へ寄せ（`ViewportEvent.ComputeFogColor`）、フォグの平面距離も最大95%引き込む（`ViewportEvent.RenderFog`、`FOG_SKY` を含む全モード）。空は `FOG_SKY` のフォグ設定を通して描画されるため、天頂まで黒く沈む。版数は 0.0.31 へ。
   60. 「宇宙でも空が明るすぎる」→ 高度でフォグを黒へ寄せて暗い宇宙の空に（v0.0.31）
+
+## 61. 宇宙（高度で切り替わる環境）を削除
+
+- ユーザー指示: 「v0.0.29を最新バージョンにしてリリースを／コードも宇宙を削除して」。v0.0.30〜v0.0.31 で追加した宇宙機能をコードごと撤去し、宇宙が入る前（v0.0.29 相当）の内容でリリースし直す。
+- 削除: `space/SpaceEnvironment.java`（高度による無重力・真空・サブレベルの重力相殺）と `client/SpaceSkyClientEvents.java`（高度で空を暗くするフォグ処理）、`AstroDock` のサーバーティック登録と `AstroDockClient` の import。
+- 設定: `Config.java` から `spaceEnabled` / `spaceHeight` / `vacuumHeight` / `subLevelCounterGravity` を削除。既存の設定ファイルに残っていても未使用のキーとして無視される。
+- 翻訳: `ja_jp.json` / `en_us.json` から宇宙関連のメッセージ（`astrodock.message.space.*`）と設定名（`astrodock.configuration.space*` / `vacuumHeight` / `subLevelCounterGravity`）を削除。
+- 変更なし: 物理アセンブラー・スーパーグルー・スラスター／ノズル・TaCZ 連携・炎レンダラーなど宇宙以外の挙動は v0.0.29 のまま。`AstroDock.java` に重複していた `NozzleBlock` の import を1つに整理。
+- リリース整理: 宇宙入りの v0.0.30〜v0.0.33 のリリースとタグを削除し、版数は 0.0.0.0 として出し直す。
+  61. 「宇宙を削除」→ 宇宙環境・宇宙の空・関連設定と翻訳を撤去し、v0.0.29 相当の内容でリリース（0.0.0.0）
