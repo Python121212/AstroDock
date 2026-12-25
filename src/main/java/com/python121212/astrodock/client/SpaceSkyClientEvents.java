@@ -1,7 +1,5 @@
 package com.python121212.astrodock.client;
 
-import org.joml.Vector3f;
-
 import com.python121212.astrodock.Config;
 import com.python121212.astrodock.space.SpaceZones;
 
