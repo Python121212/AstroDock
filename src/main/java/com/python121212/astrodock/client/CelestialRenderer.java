@@ -5,6 +5,7 @@ import org.joml.Matrix4f;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
@@ -175,7 +176,7 @@ public final class CelestialRenderer {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
 
         BufferBuilder buffer = Tesselator.getInstance()
-                .begin(VertexFormat.Mode.TRIANGLES, VertexFormat.POSITION_TEX);
+                .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX);
         for (int i = 0; i < SEGMENTS; i++) {
             buffer.addVertex(matrix, (float) centreX, (float) centreY, (float) centreZ)
                     .setUv(0.5F, 0.5F);
