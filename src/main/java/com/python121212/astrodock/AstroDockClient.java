@@ -2,6 +2,8 @@ package com.python121212.astrodock;
 
 import com.python121212.astrodock.client.GlueClientEvents;
 import com.python121212.astrodock.client.PhysicsHitClientEvents;
+import com.python121212.astrodock.client.PlanetRenderer;
+import com.python121212.astrodock.client.SpaceSkyClientEvents;
 import com.python121212.astrodock.client.ThrusterFlameRenderer;
 
 import net.minecraft.client.Minecraft;
@@ -30,6 +32,10 @@ public class AstroDockClient {
         // Punching / hold-to-break handling for physicalized blocks
         NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onLeftClickBlock);
         NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onClientTick);
+
+        // Atmosphere/space sky darkening and Earth/Moon/star rendering
+        NeoForge.EVENT_BUS.addListener(SpaceSkyClientEvents::onComputeFogColor);
+        NeoForge.EVENT_BUS.addListener(PlanetRenderer::onRenderLevel);
 
         // Super Glue area selection, outlines and removal
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onMouseButtonPre);
