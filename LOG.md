@@ -609,7 +609,7 @@
 
 - ユーザー指示: 「やっぱ宇宙の機能消して」。v0.0.2（§63）で追加した宇宙まわりをコードごと撤去する。
 - 削除: `space/SpaceZones.java`（高度ゾーン）・`space/SpaceEnvironment.java`（重力変化・真空・月の表面）・`space/PlanetPositions.java`、`client/PlanetRenderer.java`（地球・月・星の描画）・`client/SpaceSkyClientEvents.java`（空の暗転）、地球・月のテクスチャ2点、`AstroDock`／`AstroDockClient` の登録とimport、`Config` の `spaceEnabled`／`subLevelCounterGravity`、宇宙関連の翻訳、README の宇宙の節と設定表の行。
-- 背景: v0.0.2 を入れた環境でクラッシュ報告があり（latest.log は例外なしで途切れ、初心回描画あたりで落ちていた）、原因箇所を含む宇宙機能ごと取り除くことにした。既存の設定ファイルに残った宇宙のキーは未使用として無視される。
+- 背景: v0.0.2 を入れた環境でクラッシュ報告があり（latest.log は例外なしで途切れ、初回描画あたりで落ちていた）、原因箇所を含む宇宙機能ごと取り除くことにした。既存の設定ファイルに残った宇宙のキーは未使用として無視される。
 - 変更なし: 物理アセンブラー・スーパーグルー・スラスター／ノズル・TaCZ連携・炎レンダラーなど宇宙以外の挙動は v0.0.1 相当のまま。ビルド時のエラー詳細をサマリーに出すワークフローの改善だけは残した。
 - 版数: 0.0.3。
 
