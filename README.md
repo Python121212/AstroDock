@@ -5,11 +5,9 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 - Minecraft: 1.21.1
 - NeoForge: 21.1.268
 - Mod ID: `astrodock`
-- バージョン: [0.0.1](https://github.com/Python121212/AstroDock/releases)
+- バージョン: [0.0.2](https://github.com/Python121212/AstroDock/releases)
 - Java: 21
 - ビルドツール: Gradle (ModDevGradle)
-
-> 宇宙（高度で切り替わる環境）は v0.0.0.0 で削除しました。現在の版に宇宙環境は含まれません。
 
 ## 使い方（プレイヤー向け）
 
@@ -79,6 +77,8 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 | --- | --- | --- |
 | `thrusterStrength` | `1.0` | スラスター／ノズルの推力倍率（0〜10） |
 | `taczIntegrationEnabled` | `true` | TaCZ連携（弾で押す／壊す）の有効／無効 |
+| `spaceEnabled` | `true` | 宇宙環境（高度ゾーン・空の暗転・重力変化・真空）の有効／無効 |
+| `subLevelCounterGravity` | `9.81` | 宇宙で船（サブレベル）にかける重力相殺（m/s²、Y=4,000から段階的に効きます） |
 
 ## 開発者向け
 

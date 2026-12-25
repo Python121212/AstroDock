@@ -25,6 +25,7 @@ import com.python121212.astrodock.integration.TaczBulletIntegration;
 import com.python121212.astrodock.item.SuperGlueItem;
 import com.python121212.astrodock.network.SubLevelHitPackets;
 import com.python121212.astrodock.physics.FallSoundEvents;
+import com.python121212.astrodock.space.SpaceEnvironment;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;

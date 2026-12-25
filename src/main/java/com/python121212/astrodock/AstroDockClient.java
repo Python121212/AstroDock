@@ -2,6 +2,8 @@ package com.python121212.astrodock;
 
 import com.python121212.astrodock.client.GlueClientEvents;
 import com.python121212.astrodock.client.PhysicsHitClientEvents;
+import com.python121212.astrodock.client.PlanetRenderer;
+import com.python121212.astrodock.client.SpaceSkyClientEvents;
 import com.python121212.astrodock.client.ThrusterFlameRenderer;
 
 import net.minecraft.client.Minecraft;
