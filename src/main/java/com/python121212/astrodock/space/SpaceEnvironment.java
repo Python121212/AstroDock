@@ -21,6 +21,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -54,6 +55,10 @@ public final class SpaceEnvironment {
 
     private static final Map<UUID, Integer> PLAYER_STAGES = new HashMap<>();
     private static boolean wasEnabled = false;
+    /** Players that were granted space flight, so it can be revoked later. */
+    private static final Set<UUID> FLIGHT_GRANTED = new HashSet<>();
+    /** Players who left space mid-air: keep flight until they touch ground. */
+    private static final Set<UUID> FLIGHT_PENDING = new HashSet<>();
 
     private SpaceEnvironment() {
     }
@@ -85,6 +90,15 @@ public final class SpaceEnvironment {
                 }
                 PLAYER_STAGES.clear();
                 wasEnabled = false;
+            }
+            // Players granted flight keep it until they land - nobody
+            // should drop out of the sky because a config was flipped.
+            for (UUID id : Set.copyOf(FLIGHT_GRANTED)) {
+                var player = server.getPlayerList().getPlayer(id);
+                if (player != null) {
+                    FLIGHT_PENDING.add(id);
+                    revokeFlightWhenLanded(player, id);
+                }
             }
             return;
         }
@@ -131,6 +145,55 @@ public final class SpaceEnvironment {
             // vanilla apply its usual drowning damage cadence.
             player.setAirSupply(0);
         }
+
+        updateFlight(player, stage >= STAGE_SPACE, previous >= STAGE_SPACE);
+    }
+
+    /**
+     * Free movement in space (A-1): while in space, survival players get
+     * flight so they can move around in zero gravity. After leaving
+     * space the flight is kept until they touch the ground, so nobody
+     * rains down from the sky the moment gravity returns.
+     */
+    private static void updateFlight(ServerPlayer player, boolean inSpace, boolean wasInSpace) {
+        if (player.isCreative() || player.isSpectator()) {
+            // Already able to fly; never touch their abilities.
+            return;
+        }
+        UUID id = player.getUUID();
+        if (inSpace) {
+            FLIGHT_PENDING.remove(id);
+            FLIGHT_GRANTED.add(id);
+            Abilities abilities = player.getAbilities();
+            if (!abilities.mayfly || !abilities.flying) {
+                abilities.mayfly = true;
+                abilities.flying = true;
+                player.onUpdateAbilities();
+            }
+        } else {
+            if (wasInSpace) {
+                FLIGHT_PENDING.add(id);
+            }
+            revokeFlightWhenLanded(player, id);
+        }
+    }
+
+    /** Revoke space-granted flight once the player is back on the ground. */
+    private static void revokeFlightWhenLanded(ServerPlayer player, UUID id) {
+        if (!FLIGHT_PENDING.contains(id) || !player.onGround()) {
+            return;
+        }
+        if (player.isCreative() || player.isSpectator()) {
+            FLIGHT_PENDING.remove(id);
+            FLIGHT_GRANTED.remove(id);
+            return;
+        }
+        Abilities abilities = player.getAbilities();
+        abilities.mayfly = false;
+        abilities.flying = false;
+        player.onUpdateAbilities();
+        FLIGHT_PENDING.remove(id);
+        FLIGHT_GRANTED.remove(id);
     }
 
     private static void setZeroGravity(ServerPlayer player, boolean zeroGravity) {

@@ -1,5 +1,7 @@
 package com.python121212.astrodock.client;
 
+import java.util.Random;
+
 import org.joml.Matrix4f;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -19,31 +21,31 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Client-side rendering of celestial bodies (currently only Earth).
+ * Client-side rendering of celestial bodies: a slowly rotating Earth and
+ * a fading starfield.
  *
- * <p>The planet is a simple rotating disc drawn at a fixed world position
+ * <p>The Earth is a simple disc drawn at a fixed world position
  * ({@code earthX/earthY/earthZ}). Because it is placed in world space
  * along the camera-to-planet direction, it shrinks naturally as the
- * player climbs away from it - up close it fills a huge part of the sky,
- * and it gets smaller the higher you go. The disc fades in between
- * {@code spaceHeight} and {@code vacuumHeight}, reusing
- * {@link SpaceSkyClientEvents#spaceFactor()}.
+ * player climbs away from it, and it moves with parallax as the player
+ * flies around. It fades in between {@code mesosphereHeight} and
+ * {@code spaceHeight} via {@link SpaceSkyClientEvents#celestialFactor()}.
  *
- * <p>To keep the code small and to survive the space fog (which is pulled
- * in to a few blocks at full vacuum) and the projection far plane, the
- * disc is always drawn at a short fixed distance along the true
- * direction, with its radius scaled by the same ratio - the angular size
- * is identical to drawing it at the real distance, but nothing can be
- * clipped away. Fog is disabled and the depth test is bypassed for the
- * draw so the planet is visible over the black fogged-out world below.
+ * <p>The stars are camera-facing quads on a sphere shell around the
+ * camera, slowly rotating around world Y, fading in over the same range
+ * as the Earth.
  *
- * <p>Bodies live in a small data-driven list so the rest of the solar
- * system (sun, planets, Pluto) can be added later as texture + entry.</p>
+ * <p>Both are drawn after the level with the depth test bypassed, fog
+ * disabled and the pose shifted by the camera position, so they are
+ * visible over the black fogged-out world below. The disc is drawn at a
+ * short fixed distance along the true direction with its radius scaled
+ * by the same ratio - the angular size is identical to drawing it at
+ * the real distance, but nothing can be clipped by the far plane.</p>
  */
 public final class CelestialRenderer {
     private static final ResourceLocation EARTH_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(AstroDock.MODID, "textures/celestial/earth.png");
-    /** Seconds for one full turn - deliberately very slow. */
+    /** Seconds for one full Earth turn - deliberately very slow. */
     private static final double ROTATION_PERIOD_SECONDS = 600.0;
     /** Circle segments; 64 looks perfectly round. */
     private static final int SEGMENTS = 64;
@@ -64,6 +66,31 @@ public final class CelestialRenderer {
     /** Cap for the radius scale so a too-close planet can't explode the frustum. */
     private static final double MAX_SCALE = 0.05;
 
+    // --- Starfield -----------------------------------------------------
+    private static final int STAR_COUNT = 220;
+    /** Stars sit on a shell at this distance around the camera. */
+    private static final float STAR_DISTANCE = 40.0F;
+    /** Seconds for one full turn of the starfield (vanilla-like pace). */
+    private static final double STAR_ROTATION_PERIOD_SECONDS = 1200.0;
+    private static final float[][] STAR_DIRECTIONS = new float[STAR_COUNT][3];
+    private static final float[] STAR_SIZE = new float[STAR_COUNT];
+    private static final float[] STAR_BRIGHTNESS = new float[STAR_COUNT];
+
+    static {
+        // Deterministic layout so the sky looks the same every session.
+        Random random = new Random(20261225L);
+        for (int i = 0; i < STAR_COUNT; i++) {
+            double z = random.nextDouble() * 2.0 - 1.0;
+            double theta = random.nextDouble() * Math.PI * 2.0;
+            double r = Math.sqrt(Math.max(0.0, 1.0 - z * z));
+            STAR_DIRECTIONS[i][0] = (float) (r * Math.cos(theta));
+            STAR_DIRECTIONS[i][1] = (float) z;
+            STAR_DIRECTIONS[i][2] = (float) (r * Math.sin(theta));
+            STAR_SIZE[i] = 0.20F + random.nextFloat() * 0.35F;
+            STAR_BRIGHTNESS[i] = 0.35F + random.nextFloat() * 0.65F;
+        }
+    }
+
     private CelestialRenderer() {
     }
 
@@ -74,7 +101,7 @@ public final class CelestialRenderer {
         if (!Config.SPACE_ENABLED.get()) {
             return;
         }
-        float alpha = SpaceSkyClientEvents.spaceFactor();
+        float alpha = SpaceSkyClientEvents.celestialFactor();
         if (alpha <= 0.0F) {
             return;
         }
@@ -88,6 +115,126 @@ public final class CelestialRenderer {
         double camY = camera.getPosition().y;
         double camZ = camera.getPosition().z;
 
+        PoseStack poseStack = event.getPoseStack();
+        poseStack.pushPose();
+        poseStack.translate(-camX, -camY, -camZ);
+        Matrix4f matrix = poseStack.last().pose();
+
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        // Celestials must ignore the (black, close-in) space fog.
+        RenderSystem.setShaderFogStart(0.0F);
+        RenderSystem.setShaderFogEnd(1.0E9F);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+        drawStars(matrix, camX, camY, camZ, alpha);
+        drawEarth(matrix, camX, camY, camZ, alpha);
+
+        // Restore global state for everything drawn afterwards.
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.setShaderFogStart(0.0F);
+        RenderSystem.setShaderFogEnd(1024.0F);
+        RenderSystem.enableCull();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        RenderSystem.disableBlend();
+        poseStack.popPose();
+    }
+
+    /** Starfield: small camera-facing quads on a shell, slowly rotating around world Y. */
+    private static void drawStars(Matrix4f matrix, double camX, double camY, double camZ, float alpha) {
+        double angle = (System.nanoTime() * 1.0e-9) * (Math.PI * 2.0 / STAR_ROTATION_PERIOD_SECONDS);
+        double rotCos = Math.cos(angle);
+        double rotSin = Math.sin(angle);
+
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        BufferBuilder buffer = Tesselator.getInstance()
+                .begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        for (int i = 0; i < STAR_COUNT; i++) {
+            float[] dir = STAR_DIRECTIONS[i];
+            // Rotate the base direction around world Y.
+            double x = dir[0] * rotCos + dir[2] * rotSin;
+            double y = dir[1];
+            double z = -dir[0] * rotSin + dir[2] * rotCos;
+
+            double px = camX + x * STAR_DISTANCE;
+            double py = camY + y * STAR_DISTANCE;
+            double pz = camZ + z * STAR_DISTANCE;
+
+            // Camera-facing basis for this star.
+            double refUpX = 0.0;
+            double refUpY = 1.0;
+            double refUpZ = 0.0;
+            if (Math.abs(y) > 0.99) {
+                refUpY = 0.0;
+                refUpZ = 1.0;
+            }
+            double rightX = refUpY * z - refUpZ * y;
+            double rightY = refUpZ * x - refUpX * z;
+            double rightZ = refUpX * y - refUpY * x;
+            double rightLength = Math.sqrt(rightX * rightX + rightY * rightY + rightZ * rightZ);
+            rightX /= rightLength;
+            rightY /= rightLength;
+            rightZ /= rightLength;
+            double upX = y * rightZ - z * rightY;
+            double upY = z * rightX - x * rightZ;
+            double upZ = x * rightY - y * rightX;
+
+            float size = STAR_SIZE[i];
+            float brightness = STAR_BRIGHTNESS[i] * alpha;
+
+            double c0x = px + (rightX + upX) * size;
+            double c0y = py + (rightY + upY) * size;
+            double c0z = pz + (rightZ + upZ) * size;
+            double c1x = px + (-rightX + upX) * size;
+            double c1y = py + (-rightY + upY) * size;
+            double c1z = pz + (-rightZ + upZ) * size;
+            double c2x = px + (-rightX - upX) * size;
+            double c2y = py + (-rightY - upY) * size;
+            double c2z = pz + (-rightZ - upZ) * size;
+            double c3x = px + (rightX - upX) * size;
+            double c3y = py + (rightY - upY) * size;
+            double c3z = pz + (rightZ - upZ) * size;
+
+            buffer.addVertex(matrix, (float) px, (float) py, (float) pz)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+            buffer.addVertex(matrix, (float) c0x, (float) c0y, (float) c0z)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+            buffer.addVertex(matrix, (float) c1x, (float) c1y, (float) c1z)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+
+            buffer.addVertex(matrix, (float) px, (float) py, (float) pz)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+            buffer.addVertex(matrix, (float) c1x, (float) c1y, (float) c1z)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+            buffer.addVertex(matrix, (float) c2x, (float) c2y, (float) c2z)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+
+            buffer.addVertex(matrix, (float) px, (float) py, (float) pz)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+            buffer.addVertex(matrix, (float) c2x, (float) c2y, (float) c2z)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+            buffer.addVertex(matrix, (float) c3x, (float) c3y, (float) c3z)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+
+            buffer.addVertex(matrix, (float) px, (float) py, (float) pz)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+            buffer.addVertex(matrix, (float) c3x, (float) c3y, (float) c3z)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+            buffer.addVertex(matrix, (float) c0x, (float) c0y, (float) c0z)
+                    .setColor(1.0F, 1.0F, 1.0F, brightness);
+        }
+        MeshData mesh = buffer.build();
+        if (mesh != null) {
+            BufferUploader.drawWithShader(mesh);
+        }
+    }
+
+    /** The Earth: a slowly spinning textured disc at a fixed world position. */
+    private static void drawEarth(Matrix4f matrix, double camX, double camY, double camZ, float alpha) {
         // Direction from the camera to the planet's fixed world position.
         double dirX = Config.EARTH_X.get() - camX;
         double dirY = Config.EARTH_Y.get() - camY;
@@ -100,9 +247,8 @@ public final class CelestialRenderer {
         dirY /= distance;
         dirZ /= distance;
 
-        // Billboard basis: any reference up that is not parallel to the
-        // view direction (looking straight down at the planet is the
-        // normal case up there).
+        // Billboard basis with a fallback reference up for looking
+        // straight down at the planet.
         double refUpX = 0.0;
         double refUpY = 1.0;
         double refUpZ = 0.0;
@@ -110,7 +256,6 @@ public final class CelestialRenderer {
             refUpY = 0.0;
             refUpZ = 1.0;
         }
-        // right = normalize(refUp x forward)
         double rightX = refUpY * dirZ - refUpZ * dirY;
         double rightY = refUpZ * dirX - refUpX * dirZ;
         double rightZ = refUpX * dirY - refUpY * dirX;
@@ -118,7 +263,6 @@ public final class CelestialRenderer {
         rightX /= rightLength;
         rightY /= rightLength;
         rightZ /= rightLength;
-        // up = forward x right
         double upX = dirY * rightZ - dirZ * rightY;
         double upY = dirZ * rightX - dirX * rightZ;
         double upZ = dirX * rightY - dirY * rightX;
@@ -158,19 +302,6 @@ public final class CelestialRenderer {
             ringV[i] = (float) (0.5 + UV_RADIUS * s);
         }
 
-        PoseStack poseStack = event.getPoseStack();
-        poseStack.pushPose();
-        poseStack.translate(-camX, -camY, -camZ);
-        Matrix4f matrix = poseStack.last().pose();
-
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
-        // The planet must ignore the black, close-in space fog.
-        RenderSystem.setShaderFogStart(0.0F);
-        RenderSystem.setShaderFogEnd(1.0E9F);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderTexture(0, EARTH_TEXTURE);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
@@ -188,15 +319,5 @@ public final class CelestialRenderer {
         if (mesh != null) {
             BufferUploader.drawWithShader(mesh);
         }
-
-        // Restore global state for everything drawn afterwards.
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.setShaderFogStart(0.0F);
-        RenderSystem.setShaderFogEnd(1024.0F);
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableBlend();
-        poseStack.popPose();
     }
 }

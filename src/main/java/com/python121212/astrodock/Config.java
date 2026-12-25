@@ -43,16 +43,32 @@ public class Config {
             .defineListAllowEmpty("items", List.of("minecraft:iron_ingot"), () -> "", Config::validateItemName);
 
     public static final ModConfigSpec.BooleanValue SPACE_ENABLED = BUILDER
-            .comment("Whether the altitude-based space environment is active (same world, no dimension loading: space above spaceHeight)")
+            .comment("Whether the altitude-based space environment is active (same world, no dimension loading)")
             .define("spaceEnabled", true);
 
+    public static final ModConfigSpec.IntValue TROPOSPHERE_HEIGHT = BUILDER
+            .comment("Block Y at/above which the sky starts to darken (just above the clouds).")
+            .defineInRange("troposphereHeight", 320, 0, Integer.MAX_VALUE);
+
+    public static final ModConfigSpec.IntValue STRATOSPHERE_HEIGHT = BUILDER
+            .comment("Block Y of the stratosphere boundary: the sky deepens to a rich blue.")
+            .defineInRange("stratosphereHeight", 800, 0, Integer.MAX_VALUE);
+
+    public static final ModConfigSpec.IntValue MESOSPHERE_HEIGHT = BUILDER
+            .comment("Block Y of the mesosphere boundary: the sky blackens and the first stars appear.")
+            .defineInRange("mesosphereHeight", 2000, 0, Integer.MAX_VALUE);
+
+    public static final ModConfigSpec.IntValue THERMOSPHERE_HEIGHT = BUILDER
+            .comment("Block Y of the thermosphere boundary: near-space with a clear starfield.")
+            .defineInRange("thermosphereHeight", 3500, 0, Integer.MAX_VALUE);
+
     public static final ModConfigSpec.IntValue SPACE_HEIGHT = BUILDER
-            .comment("Block Y at/above which the space environment applies: zero gravity for players and counter-gravity impulses for physicalized sub-levels/ships.")
-            .defineInRange("spaceHeight", 10000, 0, Integer.MAX_VALUE);
+            .comment("Block Y at/above which it is full space: zero gravity for players, counter-gravity impulses for physicalized sub-levels/ships, and a pitch black sky.")
+            .defineInRange("spaceHeight", 5000, 0, Integer.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue VACUUM_HEIGHT = BUILDER
-            .comment("Block Y at/above which it is a vacuum (no breathable air; players lose air). Should be >= spaceHeight.")
-            .defineInRange("vacuumHeight", 20000, 0, Integer.MAX_VALUE);
+            .comment("Block Y at/above which it is a vacuum (no breathable air; players lose air). Usually equal to spaceHeight.")
+            .defineInRange("vacuumHeight", 5000, 0, Integer.MAX_VALUE);
 
     public static final ModConfigSpec.DoubleValue SUB_LEVEL_COUNTER_GRAVITY = BUILDER
             .comment("Gravity (m/s^2) cancelled for sub-levels in space. Tune if ships slowly sink or rise in space.")
