@@ -47,7 +47,7 @@ public class Config {
             .define("spaceEnabled", true);
 
     public static final ModConfigSpec.IntValue SPACE_HEIGHT = BUILDER
-            .comment("Block Y at/above which the space environment applies: zero gravity for players and counter-gravity impulses for physicalized sub-levels/ships. Same world, no loading.")
+            .comment("Block Y at/above which the space environment applies: zero gravity for players and counter-gravity impulses for physicalized sub-levels/ships.")
             .defineInRange("spaceHeight", 10000, 0, Integer.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue VACUUM_HEIGHT = BUILDER
@@ -57,6 +57,22 @@ public class Config {
     public static final ModConfigSpec.DoubleValue SUB_LEVEL_COUNTER_GRAVITY = BUILDER
             .comment("Gravity (m/s^2) cancelled for sub-levels in space. Tune if ships slowly sink or rise in space.")
             .defineInRange("subLevelCounterGravity", 9.81, 0.0, 30.0);
+
+    public static final ModConfigSpec.IntValue EARTH_X = BUILDER
+            .comment("Fixed world X of the visual Earth (client-side only).")
+            .defineInRange("earthX", 0, -30000000, 30000000);
+
+    public static final ModConfigSpec.IntValue EARTH_Y = BUILDER
+            .comment("Fixed world Y of the visual Earth centre (client-side only). Kept well below spaceHeight so players never reach it.")
+            .defineInRange("earthY", -4000, -64000000, 64000000);
+
+    public static final ModConfigSpec.IntValue EARTH_Z = BUILDER
+            .comment("Fixed world Z of the visual Earth (client-side only).")
+            .defineInRange("earthZ", 0, -30000000, 30000000);
+
+    public static final ModConfigSpec.IntValue EARTH_RADIUS = BUILDER
+            .comment("Radius of the visual Earth in blocks. Larger = more massive in the sky; it shrinks with distance as you climb.")
+            .defineInRange("earthRadius", 12000, 16, 1000000);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 

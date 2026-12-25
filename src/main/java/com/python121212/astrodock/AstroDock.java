@@ -107,8 +107,8 @@ public class AstroDock {
         // Landing/thud sounds whose volume follows speed, tumbling and mass
         NeoForge.EVENT_BUS.addListener(FallSoundEvents::onServerTick);
 
-        // Space without loading: above spaceHeight the same world acts as
-        // space (zero gravity, vacuum higher up)
+        // Altitude-based space in the same world (no dimension loading):
+        // zero gravity above spaceHeight, vacuum higher up
         NeoForge.EVENT_BUS.addListener(SpaceEnvironment::onServerTick);
 
         // Optional TaCZ integration (official NeoForge 1.21.1). The

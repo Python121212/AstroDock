@@ -16,8 +16,11 @@ public final class SpaceSkyClientEvents {
     private SpaceSkyClientEvents() {
     }
 
-    /** 0 at/below spaceHeight, 1 at/above vacuumHeight, smooth in between. */
-    private static float spaceFactor() {
+    /**
+     * 0 at/below {@code spaceHeight}, 1 at/above {@code vacuumHeight},
+     * smooth in between. Shared with the celestial renderer for its fade.
+     */
+    public static float spaceFactor() {
         if (!Config.SPACE_ENABLED.get()) {
             return 0.0F;
         }

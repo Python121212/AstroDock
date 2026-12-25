@@ -31,5 +31,9 @@
   "astrodock.configuration.spaceEnabled": "Enable space environment",
   "astrodock.configuration.spaceHeight": "Space altitude",
   "astrodock.configuration.vacuumHeight": "Vacuum altitude",
-  "astrodock.configuration.subLevelCounterGravity": "Sub-level counter-gravity in space"
+  "astrodock.configuration.subLevelCounterGravity": "Sub-level counter-gravity in space",
+  "astrodock.configuration.earthX": "Earth X position",
+  "astrodock.configuration.earthY": "Earth Y position",
+  "astrodock.configuration.earthZ": "Earth Z position",
+  "astrodock.configuration.earthRadius": "Earth radius (blocks)"
 }

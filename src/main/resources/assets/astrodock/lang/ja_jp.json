@@ -31,5 +31,9 @@
   "astrodock.configuration.spaceEnabled": "宇宙環境を有効化",
   "astrodock.configuration.spaceHeight": "宇宙になる高さ",
   "astrodock.configuration.vacuumHeight": "真空になる高さ",
-  "astrodock.configuration.subLevelCounterGravity": "宇宙で相殺するサブレベルの重力量"
+  "astrodock.configuration.subLevelCounterGravity": "宇宙で相殺するサブレベルの重力量",
+  "astrodock.configuration.earthX": "地球のX座標",
+  "astrodock.configuration.earthY": "地球のY座標",
+  "astrodock.configuration.earthZ": "地球のZ座標",
+  "astrodock.configuration.earthRadius": "地球の半径（ブロック）"
 }

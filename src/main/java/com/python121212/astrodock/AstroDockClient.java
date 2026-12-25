@@ -1,5 +1,6 @@
 package com.python121212.astrodock;
 
+import com.python121212.astrodock.client.CelestialRenderer;
 import com.python121212.astrodock.client.GlueClientEvents;
 import com.python121212.astrodock.client.PhysicsHitClientEvents;
 import com.python121212.astrodock.client.SpaceSkyClientEvents;
@@ -37,6 +38,14 @@ public class AstroDockClient {
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onLeftClickBlock);
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onClientTick);
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onRenderLevel);
+
+        // Space sky: the fog (and with it the sky) fades to black between
+        // spaceHeight and vacuumHeight
+        NeoForge.EVENT_BUS.addListener(SpaceSkyClientEvents::onComputeFogColor);
+        NeoForge.EVENT_BUS.addListener(SpaceSkyClientEvents::onRenderFog);
+
+        // Visual Earth below space, drawn in world space
+        NeoForge.EVENT_BUS.addListener(CelestialRenderer::onRenderLevelStage);
     }
 
     @SubscribeEvent

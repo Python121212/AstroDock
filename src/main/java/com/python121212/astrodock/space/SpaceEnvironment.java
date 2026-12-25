@@ -26,16 +26,16 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * "Space" without loading a separate dimension: the same world above an
- * altitude threshold behaves as space.
+ * Altitude-based space inside the same world - no separate dimension is
+ * ever loaded; crossing a Y threshold is all there is to it.
  *
  * <ul>
  *   <li>Stage 0 (below {@code spaceHeight}): normal atmosphere</li>
- *   <li>Stage 1 ({@code spaceHeight} and up): zero gravity — a transient
- *       x0 gravity attribute modifier for players, and a counter-gravity
- *       impulse every tick for physicalized sub-levels (ships), so they
- *       hang weightless instead of falling</li>
- *   <li>Stage 2 ({@code vacuumHeight} and up): vacuum — like space, plus
+ *   <li>Stage 1 ({@code spaceHeight} and up): zero gravity - players get
+ *       a transient x0 gravity attribute modifier, and physicalized
+ *       sub-levels (ships) get a counter-gravity impulse every tick so
+ *       they hang weightless instead of falling</li>
+ *   <li>Stage 2 ({@code vacuumHeight} and up): vacuum - like space, plus
  *       no breathable air (players are held at 0 air supply)</li>
  * </ul>
  *
