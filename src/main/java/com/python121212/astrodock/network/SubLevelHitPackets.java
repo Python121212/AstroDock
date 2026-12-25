@@ -36,6 +36,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -479,20 +480,37 @@ public final class SubLevelHitPackets {
 
     private static boolean isPlotEmpty(ServerLevel level, ServerSubLevel subLevel) {
         LevelPlot plot = subLevel.getPlot();
-        for (PlotChunkHolder chunk : plot.getLoadedChunks()) {
-            BoundingBox3ic chunkBounds = chunk.getBoundingBox();
+        for (PlotChunkHolder holder : plot.getLoadedChunks()) {
+            BoundingBox3ic chunkBounds = holder.getBoundingBox();
             if (chunkBounds == null || chunkBounds == BoundingBox3i.EMPTY) {
                 continue;
             }
-            for (int x = chunkBounds.minX(); x <= chunkBounds.maxX(); x++) {
-                for (int y = chunkBounds.minY(); y <= chunkBounds.maxY(); y++) {
-                    for (int z = chunkBounds.minZ(); z <= chunkBounds.maxZ(); z++) {
-                        BlockPos plotPos = new BlockPos(
-                                x + chunk.getPos().getMinBlockX(),
-                                y,
-                                z + chunk.getPos().getMinBlockZ());
-                        if (!level.getBlockState(plotPos).isAir()) {
-                            return false;
+            LevelChunk chunk = level.getChunk(holder.getPos().x, holder.getPos().z);
+            int minSection = chunkBounds.minY() >> 4;
+            int maxSection = chunkBounds.maxY() >> 4;
+            for (int sectionY = minSection; sectionY <= maxSection; sectionY++) {
+                int index = chunk.getSectionIndexFromSectionY(sectionY);
+                if (index < 0 || index >= chunk.getSectionsCount()) {
+                    continue;
+                }
+                if (chunk.getSection(index).hasOnlyAir()) {
+                    // Nothing to find in an empty section: skip it instead of
+                    // reading every block in it.
+                    continue;
+                }
+                int baseY = sectionY << 4;
+                int fromY = Math.max(chunkBounds.minY(), baseY);
+                int toY = Math.min(chunkBounds.maxY(), baseY + 15);
+                for (int y = fromY; y <= toY; y++) {
+                    for (int x = chunkBounds.minX(); x <= chunkBounds.maxX(); x++) {
+                        for (int z = chunkBounds.minZ(); z <= chunkBounds.maxZ(); z++) {
+                            BlockPos plotPos = new BlockPos(
+                                    x + holder.getPos().getMinBlockX(),
+                                    y,
+                                    z + holder.getPos().getMinBlockZ());
+                            if (!level.getBlockState(plotPos).isAir()) {
+                                return false;
+                            }
                         }
                     }
                 }

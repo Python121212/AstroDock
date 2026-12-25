@@ -39,6 +39,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Rotation;
@@ -419,12 +420,27 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         for (PlotChunkHolder holder : holders.values()) {
             int baseX = holder.getPos().getMinBlockX();
             int baseZ = holder.getPos().getMinBlockZ();
-            for (int x = 0; x < 16; x++) {
-                for (int z = 0; z < 16; z++) {
-                    for (int y = minY; y < maxY; y++) {
-                        BlockPos plotPos = new BlockPos(baseX + x, y, baseZ + z);
-                        if (!level.getBlockState(plotPos).isAir()) {
-                            blocks.add(plotPos);
+            LevelChunk chunk = level.getChunk(holder.getPos().x, holder.getPos().z);
+            LevelChunkSection[] sections = chunk.getSections();
+            for (int index = 0; index < sections.length; index++) {
+                LevelChunkSection section = sections[index];
+                if (section == null || section.hasOnlyAir()) {
+                    // A section with nothing in it cannot hold a block, so
+                    // skipping it keeps the full-height scan cheap (only
+                    // sections that actually contain blocks are walked).
+                    continue;
+                }
+                int baseY = chunk.getSectionYFromSectionIndex(index) << 4;
+                for (int y = baseY; y < baseY + 16; y++) {
+                    if (y < minY || y >= maxY) {
+                        continue;
+                    }
+                    for (int x = 0; x < 16; x++) {
+                        for (int z = 0; z < 16; z++) {
+                            BlockPos plotPos = new BlockPos(baseX + x, y, baseZ + z);
+                            if (!level.getBlockState(plotPos).isAir()) {
+                                blocks.add(plotPos);
+                            }
                         }
                     }
                 }

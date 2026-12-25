@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -12,7 +11,6 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.block.SoundType;
@@ -22,6 +20,7 @@ import com.python121212.astrodock.block.PhysicsAssemblerBlock;
 import com.python121212.astrodock.block.ThrusterBlock;
 import com.python121212.astrodock.block.entity.PhysicsAssemblerBlockEntity;
 import com.python121212.astrodock.block.entity.ThrusterBlockEntity;
+import com.python121212.astrodock.glue.GlueData;
 import com.python121212.astrodock.integration.TaczBulletIntegration;
 import com.python121212.astrodock.item.SuperGlueItem;
 import com.python121212.astrodock.network.SubLevelHitPackets;
@@ -35,6 +34,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -105,6 +105,11 @@ public class AstroDock {
         // Landing/thud sounds whose volume follows speed, tumbling and mass
         NeoForge.EVENT_BUS.addListener(FallSoundEvents::onServerTick);
 
+        // Super Glue areas are cached per dimension; drop that cache when
+        // the server stops, otherwise a different save opened in the same
+        // JVM would inherit the previous world's glue areas.
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> GlueData.clearAll());
+
         // Optional TaCZ integration (official NeoForge 1.21.1). The
         // integration class is only loaded when TaCZ is present, so
         // environments without it pay nothing for the feature.
@@ -131,16 +136,7 @@ public class AstroDock {
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
-        // Some common setup code
         LOGGER.info("AstroDock common setup");
-
-        if (Config.LOG_DIRT_BLOCK.getAsBoolean()) {
-            LOGGER.info("DIRT BLOCK >> {}", BuiltInRegistries.BLOCK.getKey(Blocks.DIRT));
-        }
-
-        LOGGER.info("{}{}", Config.MAGIC_NUMBER_INTRODUCTION.get(), Config.MAGIC_NUMBER.getAsInt());
-
-        Config.ITEM_STRINGS.get().forEach((item) -> LOGGER.info("ITEM >> {}", item));
     }
 
     // You can use SubscribeEvent and let the Event Bus discover methods to call

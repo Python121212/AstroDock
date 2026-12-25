@@ -23,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -129,21 +130,38 @@ public final class FallSoundEvents {
     private static SoundType representativeSoundType(ServerLevel level, ServerSubLevel subLevel) {
         LevelPlot plot = subLevel.getPlot();
         if (plot != null) {
-            for (PlotChunkHolder chunk : plot.getLoadedChunks()) {
-                BoundingBox3ic chunkBounds = chunk.getBoundingBox();
+            for (PlotChunkHolder holder : plot.getLoadedChunks()) {
+                BoundingBox3ic chunkBounds = holder.getBoundingBox();
                 if (chunkBounds == null || chunkBounds == BoundingBox3i.EMPTY) {
                     continue;
                 }
-                for (int x = chunkBounds.minX(); x <= chunkBounds.maxX(); x++) {
-                    for (int y = chunkBounds.minY(); y <= chunkBounds.maxY(); y++) {
-                        for (int z = chunkBounds.minZ(); z <= chunkBounds.maxZ(); z++) {
-                            BlockPos plotPos = new BlockPos(
-                                    x + chunk.getPos().getMinBlockX(),
-                                    y,
-                                    z + chunk.getPos().getMinBlockZ());
-                            BlockState state = level.getBlockState(plotPos);
-                            if (!state.isAir()) {
-                                return state.getSoundType(level, plotPos, null);
+                LevelChunk chunk = level.getChunk(holder.getPos().x, holder.getPos().z);
+                int minSection = chunkBounds.minY() >> 4;
+                int maxSection = chunkBounds.maxY() >> 4;
+                for (int sectionY = minSection; sectionY <= maxSection; sectionY++) {
+                    int index = chunk.getSectionIndexFromSectionY(sectionY);
+                    if (index < 0 || index >= chunk.getSectionsCount()) {
+                        continue;
+                    }
+                    if (chunk.getSection(index).hasOnlyAir()) {
+                        // Empty sections hold no block: skip them so the
+                        // search stays cheap even for tall plots.
+                        continue;
+                    }
+                    int baseY = sectionY << 4;
+                    int fromY = Math.max(chunkBounds.minY(), baseY);
+                    int toY = Math.min(chunkBounds.maxY(), baseY + 15);
+                    for (int y = fromY; y <= toY; y++) {
+                        for (int x = chunkBounds.minX(); x <= chunkBounds.maxX(); x++) {
+                            for (int z = chunkBounds.minZ(); z <= chunkBounds.maxZ(); z++) {
+                                BlockPos plotPos = new BlockPos(
+                                        x + holder.getPos().getMinBlockX(),
+                                        y,
+                                        z + holder.getPos().getMinBlockZ());
+                                BlockState state = level.getBlockState(plotPos);
+                                if (!state.isAir()) {
+                                    return state.getSoundType(level, plotPos, null);
+                                }
                             }
                         }
                     }

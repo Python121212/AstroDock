@@ -21,8 +21,6 @@
   "astrodock.configuration.title": "AstroDock の設定",
   "astrodock.configuration.section.astrodock.common.toml": "AstroDock の設定",
   "astrodock.configuration.section.astrodock.common.toml.title": "AstroDock の設定",
-  "astrodock.configuration.items": "アイテムリスト",
-  "astrodock.configuration.logDirtBlock": "土ブロックをログ出力",
-  "astrodock.configuration.magicNumberIntroduction": "マジックナンバーの文",
-  "astrodock.configuration.magicNumber": "マジックナンバー"
+  "astrodock.configuration.taczIntegrationEnabled": "TaCZ連携（弾で押す／壊す）を有効化",
+  "astrodock.configuration.thrusterStrength": "スラスター／ノズルの推力倍率"
 }

@@ -3,10 +3,6 @@
   "astrodock.configuration.title": "AstroDock Configs",
   "astrodock.configuration.section.astrodock.common.toml": "AstroDock Configs",
   "astrodock.configuration.section.astrodock.common.toml.title": "AstroDock Configs",
-  "astrodock.configuration.items": "Item List",
-  "astrodock.configuration.logDirtBlock": "Log Dirt Block",
-  "astrodock.configuration.magicNumberIntroduction": "Magic Number Text",
-  "astrodock.configuration.magicNumber": "Magic Number",
   "block.astrodock.physics_assembler": "Physics Assembler",
   "block.astrodock.thruster": "Thruster",
   "block.astrodock.nozzle": "Nozzle",
@@ -24,5 +20,7 @@
   "astrodock.message.physics_assembler.too_fast": "Too fast to disassemble - let it come to rest first",
   "astrodock.message.physics_assembler.out_of_world": "Too far out of the world to disassemble",
   "astrodock.message.physics_assembler.too_far_from_ground": "Too far from the ground to disassemble - try near the ground",
-  "astrodock.message.physics_assembler.could_not_align": "Could not align the body to disassemble"
+  "astrodock.message.physics_assembler.could_not_align": "Could not align the body to disassemble",
+  "astrodock.configuration.taczIntegrationEnabled": "Enable TaCZ integration (bullets push/break)",
+  "astrodock.configuration.thrusterStrength": "Thruster/nozzle thrust multiplier"
 }
