@@ -31,6 +31,10 @@ public class AstroDockClient {
         NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onLeftClickBlock);
         NeoForge.EVENT_BUS.addListener(PhysicsHitClientEvents::onClientTick);
 
+        // Atmosphere/space sky darkening and Earth/Moon/star rendering
+        NeoForge.EVENT_BUS.addListener(SpaceSkyClientEvents::onComputeFogColor);
+        NeoForge.EVENT_BUS.addListener(PlanetRenderer::onRenderLevel);
+
         // Super Glue area selection, outlines and removal
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onMouseButtonPre);
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onLeftClickBlock);

@@ -22,5 +22,12 @@
   "astrodock.message.physics_assembler.too_far_from_ground": "Too far from the ground to disassemble - try near the ground",
   "astrodock.message.physics_assembler.could_not_align": "Could not align the body to disassemble",
   "astrodock.configuration.taczIntegrationEnabled": "Enable TaCZ integration (bullets push/break)",
-  "astrodock.configuration.thrusterStrength": "Thruster/nozzle thrust multiplier"
+  "astrodock.configuration.thrusterStrength": "Thruster/nozzle thrust multiplier",
+  "astrodock.configuration.spaceEnabled": "Enable space environment (height zones, gravity, vacuum)",
+  "astrodock.configuration.subLevelCounterGravity": "Counter-gravity for sub-levels in space (m/s²)",
+  "astrodock.message.space.troposphere": "Troposphere to near-stratosphere",
+  "astrodock.message.space.stratosphere": "Entered the stratosphere",
+  "astrodock.message.space.middle": "Entered the mesosphere / thermosphere",
+  "astrodock.message.space.exosphere": "Entered the exosphere (about to leave the atmosphere)",
+  "astrodock.message.space.space": "Entered space (zero gravity, vacuum)"
 }

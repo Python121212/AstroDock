@@ -105,6 +105,12 @@ public class AstroDock {
         // Landing/thud sounds whose volume follows speed, tumbling and mass
         NeoForge.EVENT_BUS.addListener(FallSoundEvents::onServerTick);
 
+        // Layered atmosphere/space: player gravity (before entity
+        // ticks), zone messages, vacuum, Moon surface and the
+        // sub-level counter-gravity ramp (after server ticks)
+        NeoForge.EVENT_BUS.addListener(SpaceEnvironment::onEntityTickPre);
+        NeoForge.EVENT_BUS.addListener(SpaceEnvironment::onServerTickPost);
+
         // Super Glue areas are cached per dimension; drop that cache when
         // the server stops, otherwise a different save opened in the same
         // JVM would inherit the previous world's glue areas.
