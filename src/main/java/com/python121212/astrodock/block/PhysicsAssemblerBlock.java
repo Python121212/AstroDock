@@ -2,8 +2,10 @@ package com.python121212.astrodock.block;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.joml.Vector3d;
@@ -19,12 +21,10 @@ import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
-import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
-import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -42,7 +42,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -55,7 +54,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * A machine with a suction cup. It can be placed against any face of a block;
@@ -241,11 +239,14 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         List<BlockPos> groupBlocks = glueData.collectGroupBlocks(level, target);
 
         // The assembler itself is physicalized together with the target group.
-        List<BlockPos> blocks = new ArrayList<>(groupBlocks);
-        blocks.add(pos.immutable());
+        // A set keeps the list free of duplicates: when the player glued the
+        // area the assembler stands in, the assembler is already part of the
+        // connected component and must not be assembled twice.
+        Set<BlockPos> blockSet = new LinkedHashSet<>(groupBlocks);
+        blockSet.add(pos.immutable());
         int minX = pos.getX(), minY = pos.getY(), minZ = pos.getZ();
         int maxX = pos.getX(), maxY = pos.getY(), maxZ = pos.getZ();
-        for (BlockPos block : blocks) {
+        for (BlockPos block : blockSet) {
             minX = Math.min(minX, block.getX());
             minY = Math.min(minY, block.getY());
             minZ = Math.min(minZ, block.getZ());
@@ -255,6 +256,7 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         }
         BoundingBox3i bounds = new BoundingBox3i(minX - 1, minY - 1, minZ - 1, maxX + 2, maxY + 2, maxZ + 2);
 
+        List<BlockPos> blocks = List.copyOf(blockSet);
         ServerSubLevel subLevel = SubLevelAssemblyHelper.assembleBlocks(level, target, blocks, bounds);
         if (subLevel == null || subLevel.getMassTracker().isInvalid()) {
             this.message(player, "astrodock.message.physics_assembler.failed");
@@ -267,7 +269,21 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
         // and switch the lever on inside the plot.
         BlockPos plotAnchor = subLevel.getPlot().getCenterBlock();
         BlockPos plotAssemblerPos = plotAnchor.offset(pos.subtract(target));
-        if (level.getBlockEntity(plotAssemblerPos) instanceof PhysicsAssemblerBlockEntity plotAssembler) {
+        PhysicsAssemblerBlockEntity plotAssembler = level.getBlockEntity(plotAssemblerPos)
+                instanceof PhysicsAssemblerBlockEntity found ? found : null;
+        if (plotAssembler == null) {
+            // The block entity is not exactly where the offset says (for
+            // example because the plot anchor moved the body by a block).
+            // Look for the assembler that actually travelled into the plot
+            // instead of leaving the body without a link.
+            plotAssembler = findPlotAssembler(level, subLevel);
+            if (plotAssembler != null) {
+                plotAssemblerPos = plotAssembler.getBlockPos();
+                AstroDock.LOGGER.warn("[astrodock-assemble] assembler found at {} instead of the expected plot position",
+                        plotAssemblerPos);
+            }
+        }
+        if (plotAssembler != null) {
             plotAssembler.setSubLevel(subLevel.getUniqueId(), plotAnchor);
             if (!glueAreas.isEmpty()) {
                 GlueData.Area union = GlueData.unionBox(glueAreas);
@@ -284,12 +300,40 @@ public class PhysicsAssemblerBlock extends Block implements EntityBlock {
                     AstroDock.LOGGER.debug("[astrodock-glue] stored glue box {}..{} relative to target {}",
                             union.min(), union.max(), target);
                 }
+                // Only forget the glue areas once the box is stored in the
+                // plot: otherwise the glued piece would come back unglued.
                 glueData.removeAreas(glueAreas);
             }
+            // Keep the plot-side orientation of the assembler; only the lever flips on.
+            level.setBlock(plotAssembler.getBlockPos(),
+                    plotAssembler.getBlockState().setValue(POWERED, true), Block.UPDATE_ALL);
+        } else {
+            // Nothing to link: the body is still physicalized, and the
+            // disassembly path recovers the sub-level from the block that was
+            // clicked, so the glue areas stay stored rather than being lost.
+            AstroDock.LOGGER.warn(
+                    "[astrodock-assemble] no assembler block entity in the plot of sub-level {} (expected {}); "
+                            + "link not stored, glue areas kept",
+                    subLevel.getUniqueId(), plotAssemblerPos);
         }
-        level.setBlock(plotAssemblerPos, state.setValue(POWERED, true), Block.UPDATE_ALL);
         level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1.0F, 1.0F);
-        this.message(player, "astrodock.message.physics_assembler.assembled", groupBlocks.size());
+        // Report the glued blocks only; the assembler itself is not counted.
+        this.message(player, "astrodock.message.physics_assembler.assembled", Math.max(0, blocks.size() - 1));
+    }
+
+    /**
+     * The Physics Assembler block entity that travelled into {@code subLevel}'s
+     * plot. Only used as a fallback when the expected plot position of the
+     * assembler does not hold a block entity.
+     */
+    private static PhysicsAssemblerBlockEntity findPlotAssembler(ServerLevel level, ServerSubLevel subLevel) {
+        for (BlockPos plotPos : collectPlotBlocks(level, subLevel.getPlot())) {
+            if (level.getBlockEntity(plotPos) instanceof PhysicsAssemblerBlockEntity found
+                    && found.getBlockState().is(AstroDock.PHYSICS_ASSEMBLER.get())) {
+                return found;
+            }
+        }
+        return null;
     }
 
     private void disassemble(ServerLevel level, BlockState state, BlockPos pos, Player player, PhysicsAssemblerBlockEntity assembler) {

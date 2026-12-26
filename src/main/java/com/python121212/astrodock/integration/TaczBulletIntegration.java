@@ -13,6 +13,7 @@ import org.joml.Vector3d;
 import com.python121212.astrodock.AstroDock;
 import com.python121212.astrodock.Config;
 import com.python121212.astrodock.block.PhysicsAssemblerBlock;
+import com.python121212.astrodock.network.SubLevelHitPackets;
 
 import dev.ryanhcode.sable.SableConfig;
 import dev.ryanhcode.sable.api.physics.mass.MassData;
@@ -131,8 +132,14 @@ public class TaczBulletIntegration {
         }
     }
 
-    // Accumulated bullet damage per plot block, keyed by dimension + position.
-    private final Map<String, Float> blockDamage = new HashMap<>();
+    // Accumulated bullet damage per plot block. The key carries the sub-level
+    // id as well as the plot position, so two bodies never share damage
+    // counters, and entries of bodies that are gone can be pruned.
+    private record DamageKey(UUID subLevel, long pos) {
+    }
+
+    private final Map<DamageKey, Float> blockDamage = new HashMap<>();
+    private long lastPruneTick;
     // Diagnostics (once per session / sub-level) so hit processing is
     // observable in normal logs without enabling debug logging.
     private boolean trackingLogged;
@@ -174,8 +181,10 @@ public class TaczBulletIntegration {
         }
         List<ServerSubLevel> subLevels = container.getAllSubLevels();
         if (subLevels.isEmpty()) {
+            this.blockDamage.clear();
             return;
         }
+        this.pruneDamage(level, subLevels);
         Vec3 delta = bullet.getDeltaMovement();
         if (delta.lengthSqr() < 1.0E-9) {
             return;
@@ -189,6 +198,20 @@ public class TaczBulletIntegration {
         }
         this.logTrackingStarted("entity tick");
         this.processBullet(level, container, subLevels, bullet, start, end);
+    }
+
+    /** Drops damage counters of sub-levels that no longer exist (once per 100 ticks). */
+    private void pruneDamage(ServerLevel level, List<ServerSubLevel> subLevels) {
+        long now = level.getGameTime();
+        if (now - this.lastPruneTick < 100L) {
+            return;
+        }
+        this.lastPruneTick = now;
+        Set<UUID> alive = new HashSet<>();
+        for (ServerSubLevel subLevel : subLevels) {
+            alive.add(subLevel.getUniqueId());
+        }
+        this.blockDamage.keySet().removeIf(key -> !alive.contains(key.subLevel()));
     }
 
     private void processBullet(ServerLevel level, ServerSubLevelContainer container,
@@ -257,7 +280,7 @@ public class TaczBulletIntegration {
         BlockPos plotPos = bestHit.getBlockPos().immutable();
         BlockState state = level.getBlockState(plotPos);
         float damage = Math.max(0.0F, bulletDamage(bullet, bestWorldHit));
-        String damageKey = level.dimension().location() + "@" + plotPos.asLong();
+        DamageKey damageKey = new DamageKey(bestSubLevel.getUniqueId(), plotPos.asLong());
         if (state.isAir()) {
             this.blockDamage.remove(damageKey);
         } else {
@@ -398,7 +421,7 @@ public class TaczBulletIntegration {
     }
 
     private boolean applyDamage(ServerLevel level, ServerSubLevelContainer container, Entity bullet,
-            ServerSubLevel subLevel, BlockPos plotPos, BlockState state, float damage, String damageKey) {
+            ServerSubLevel subLevel, BlockPos plotPos, BlockState state, float damage, DamageKey damageKey) {
         float hardness = state.getDestroySpeed(level, plotPos);
         if (hardness < 0.0F) {
             return false;
@@ -423,7 +446,7 @@ public class TaczBulletIntegration {
                 soundType.getBreakSound(), SoundSource.BLOCKS, 1.0F, soundType.getPitch());
 
         boolean drop = !(owner instanceof Player player && player.isCreative());
-        level.destroyBlock(plotPos, drop, owner);
+        SubLevelHitPackets.breakPlotBlock(level, subLevel, plotPos, state, owner, drop);
         if (owner instanceof ServerPlayer serverPlayer) {
             level.destroyBlockProgress(serverPlayer.getId(), plotPos, -1);
         }

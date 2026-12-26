@@ -1,0 +1,7 @@
+{
+  "values": [
+    "astrodock:physics_assembler",
+    "astrodock:thruster",
+    "astrodock:nozzle"
+  ]
+}
