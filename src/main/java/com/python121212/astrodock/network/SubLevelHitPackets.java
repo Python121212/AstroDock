@@ -34,8 +34,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -268,6 +273,16 @@ public final class SubLevelHitPackets {
             return;
         }
 
+        // Reach check: the client sends the hit block, so verify server-side
+        // that it is really within arm's length of the player.
+        final Vec3 punchedCenter = targetSubLevel instanceof ServerSubLevel punched
+                ? punched.logicalPose().transformPosition(Vec3.atCenterOf(payload.pos()))
+                : Vec3.atCenterOf(payload.pos());
+        if (player.getEyePosition().distanceTo(punchedCenter) > player.blockInteractionRange() + 2.0) {
+            AstroDock.LOGGER.info("[astrodock-punch] rejected: out of reach pos={}", payload.pos());
+            return;
+        }
+
         final Vector3d localHitPosition = new Vector3d(
                 payload.localPosition().x, payload.localPosition().y, payload.localPosition().z);
         final Vector3d globalDirection = new Vector3d(
@@ -464,7 +479,7 @@ public final class SubLevelHitPackets {
         level.playSound(null, worldCenter.x, worldCenter.y, worldCenter.z,
                 soundType.getBreakSound(), SoundSource.BLOCKS, 1.0F, soundType.getPitch());
 
-        level.destroyBlock(payload.pos(), !player.isCreative(), player);
+        breakPlotBlock(level, serverSubLevel, payload.pos(), state, player, !player.isCreative());
 
         if (isPlotEmpty(level, serverSubLevel)) {
             ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
@@ -475,6 +490,31 @@ public final class SubLevelHitPackets {
                     // The sub-level may already have been removed; nothing else to do.
                 }
             }
+        }
+    }
+
+    /**
+     * Removes one block from a sub-level plot and, when {@code drop} is set,
+     * pops its loot at the block's <b>world</b> position. Vanilla's
+     * {@code Level#destroyBlock} would spawn the drops at the plot
+     * coordinates (the hidden plot area), where nobody can pick them up and
+     * where they disappear together with the sub-level on disassembly.
+     */
+    public static void breakPlotBlock(ServerLevel level, ServerSubLevel subLevel, BlockPos plotPos,
+            BlockState state, Entity breaker, boolean drop) {
+        BlockEntity blockEntity = level.getBlockEntity(plotPos);
+        List<ItemStack> drops = drop
+                ? Block.getDrops(state, level, plotPos, blockEntity,
+                        breaker instanceof Player player ? player : null, ItemStack.EMPTY)
+                : List.of();
+        level.removeBlock(plotPos, false);
+        if (drops.isEmpty()) {
+            return;
+        }
+        Vec3 worldCenter = subLevel.logicalPose().transformPosition(Vec3.atCenterOf(plotPos));
+        BlockPos dropPos = BlockPos.containing(worldCenter);
+        for (ItemStack stack : drops) {
+            Block.popResource(level, dropPos, stack);
         }
     }
 

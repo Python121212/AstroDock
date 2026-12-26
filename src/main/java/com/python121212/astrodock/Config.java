@@ -5,10 +5,11 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /**
  * AstroDock's common config.
  *
- * <p>Only the options that actually drive the mod are kept here: the
- * TaCZ toggle and the thrust multiplier. Earlier template options from
- * the MDK example (dirt logging, magic number, item list) were removed —
- * they only printed test lines at startup.</p>
+ * <p>Only the options that actually drive the mod are kept here: the TaCZ
+ * toggle and the thrust multiplier. The space options were removed together
+ * with the space feature, and the template options from the MDK example
+ * (dirt logging, magic number, item list) were removed earlier — they only
+ * printed test lines at startup.</p>
  */
 public class Config {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
@@ -20,7 +21,6 @@ public class Config {
     public static final ModConfigSpec.DoubleValue THRUSTER_STRENGTH = BUILDER
             .comment("Multiplier for thruster/nozzle thrust (1.0 = thruster 6 m/s^2, nozzle 24 m/s^2 at full redstone signal)")
             .defineInRange("thrusterStrength", 1.0, 0.0, 10.0);
-
 
     static final ModConfigSpec SPEC = BUILDER.build();
 }

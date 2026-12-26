@@ -153,10 +153,18 @@ public class PhysicsAssemblerBlockEntity extends BlockEntity {
      * be placed back cleanly. Ported from Simulated's startDisassembling.
      */
     public void startDisassembling(ServerLevel level, ServerSubLevel subLevel, UUID playerId) {
+        if (this.disassembling) {
+            // Already aligning: a second right-click (or a redstone edge while
+            // the alignment runs) must not add a second constraint, otherwise
+            // the first one is never removed and keeps fighting the body.
+            return;
+        }
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null) {
             return;
         }
+        // A constraint may have been left behind by an interrupted alignment.
+        this.stopDisassembling();
         PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
         MassData massTracker = subLevel.getMassTracker();
         Vector3dc centerOfMass = massTracker != null ? massTracker.getCenterOfMass() : null;

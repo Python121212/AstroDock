@@ -5,11 +5,11 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 - Minecraft: 1.21.1
 - NeoForge: 21.1.268
 - Mod ID: `astrodock`
-- バージョン: [0.0.3](https://github.com/Python121212/AstroDock/releases)
+- バージョン: [0.0.0.1](https://github.com/Python121212/AstroDock/releases)
 - Java: 21
 - ビルドツール: Gradle (ModDevGradle)
 
-> 宇宙（高度で切り替わる環境）は v0.0.3 で削除しました。現在の版に宇宙環境は含まれません。
+> 宇宙機能は** v0.0.0.1 で全て削除**しました。現在の版に宇宙・惑星セクター・高度ゾーンは含まれません。
 
 ## 使い方（プレイヤー向け）
 
@@ -82,12 +82,25 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 
 - `src/main/java/com/python121212/astrodock/` — モッド本体の Java コード
   - `AstroDock.java` — メインクラス（`@Mod("astrodock")`）・各ブロック/アイテム/タブの登録
+  - `AstroDockClient.java` — クライアント専用の登録（イベント・レンダラー）
+  - `Config.java` — 設定（推力を含む）
   - `block/PhysicsAssemblerBlock.java` — フィジクス・アセンブラー本体（Sable で組み立て/分解）
-  - `block/entity/PhysicsAssemblerBlockEntity.java` — 組み立てたサブレベルの記録
-  - `AstroDockClient.java` — クライアント専用クラス
-  - `Config.java` — 設定
+  - `block/entity/PhysicsAssemblerBlockEntity.java` — 組み立てたサブレベルの記録と、分解時の姿勢合わせ
+  - `block/AbstractThrusterBlock.java` / `ThrusterBlock.java` / `NozzleBlock.java` — スラスターとノズル
+  - `block/entity/ThrusterBlockEntity.java` — レッドストーン信号に応じた推力
+  - `glue/GlueData.java` — スーパーグルーの接着範囲（ワールドごとに NBT 保存）
+  - `glue/GlueAreaCache.java` — クライアント側の接着範囲キャッシュ（緑枠の描画用）
+  - `item/SuperGlueItem.java` — スーパーグルー
+  - `network/SubLevelHitPackets.java` — 殴る／長押し破壊／ヒビ／グルー操作のパケットとサーバー側処理
+  - `physics/FallSoundEvents.java` — 物理化ブロックの衝突音
+  - `integration/TaczBulletIntegration.java` — TaCZ 連携（任意）
+  - `client/` — パンチ・グルーの操作と描画、スラスターのジェット炎
+- `src/main/resources/assets/astrodock/` — モデル・テクスチャ・blockstates・翻訳（en_us / ja_jp）
+- `src/main/resources/data/astrodock/` — レシピ、ルートテーブル（アセンブラー／スラスター／ノズル）
+- `src/main/resources/data/minecraft/tags/block/mineable/pickaxe.json` — ツルハシで速く掘れるようにするタグ
 - `src/main/templates/META-INF/neoforge.mods.toml` — モッド情報（ビルド時に生成・展開されます）
-- `gradle.properties` — Minecraft / NeoForge / モッドのバージョン設定
+- `gradle.properties` — Minecraft / NeoForge / Sable / モッドのバージョン設定
 - `.github/workflows/build.yml` — GitHub Actions（ビルド・artifact・Release 公開）
+- `LOG.md` — これまでの指示と作業の記録
 
 ライセンス: MIT（`LICENSE` 参照）
