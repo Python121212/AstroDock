@@ -2,6 +2,7 @@ package com.python121212.astrodock;
 
 import com.python121212.astrodock.client.GlueClientEvents;
 import com.python121212.astrodock.client.PhysicsHitClientEvents;
+import com.python121212.astrodock.client.SpaceClientEvents;
 import com.python121212.astrodock.client.ThrusterFlameRenderer;
 
 import net.minecraft.client.Minecraft;
@@ -36,6 +37,10 @@ public class AstroDockClient {
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onLeftClickBlock);
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onClientTick);
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onRenderLevel);
+
+        // Seamless atmosphere/space sky, stars and distant Earth sphere
+        NeoForge.EVENT_BUS.addListener(SpaceClientEvents::onComputeFogColor);
+        NeoForge.EVENT_BUS.addListener(SpaceClientEvents::onRenderLevel);
     }
 
     @SubscribeEvent
