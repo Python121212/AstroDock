@@ -51,11 +51,17 @@ public final class SpaceClientEvents {
 
     private static long suppressLoadingUntilMs = 0L;
 
-    // Lightweight cached ground color sampled from the Overworld biome below the player.
+    // Cached real terrain grid sampled from Overworld surface blocks/map colors.
+    private static final int GRID_SIZE = 16;
+    private static final int GRID_STEP = 6;
+    private static final float[] GRID_R = new float[GRID_SIZE * GRID_SIZE];
+    private static final float[] GRID_G = new float[GRID_SIZE * GRID_SIZE];
+    private static final float[] GRID_B = new float[GRID_SIZE * GRID_SIZE];
+    private static boolean hasTerrainSample = false;
     private static long lastBiomeSampleMs = 0L;
-    private static float cachedLandR = 0.18F;
-    private static float cachedLandG = 0.56F;
-    private static float cachedLandB = 0.28F;
+    private static float cachedLandR = 0.25F;
+    private static float cachedLandG = 0.62F;
+    private static float cachedLandB = 0.24F;
 
     static {
         Random rng = new Random(0xA5720D0CL);
@@ -197,19 +203,56 @@ public final class SpaceClientEvents {
 
     private static void sampleOverworldLandColor(Minecraft mc, Vec3 camPos) {
         long now = System.currentTimeMillis();
-        if (now - lastBiomeSampleMs < 2000L || mc.level == null) {
+        if (now - lastBiomeSampleMs < 1500L || mc.level == null) {
             return;
         }
         lastBiomeSampleMs = now;
-        var pos = net.minecraft.core.BlockPos.containing(camPos.x, 64.0, camPos.z);
-        var biome = mc.level.getBiome(pos).value();
-        int grass = biome.getGrassColor(camPos.x, camPos.z);
-        float r = ((grass >> 16) & 0xFF) / 255.0F;
-        float g = ((grass >> 8) & 0xFF) / 255.0F;
-        float b = (grass & 0xFF) / 255.0F;
-        cachedLandR = Mth.lerp(0.35F, cachedLandR, Mth.clamp(r, 0.12F, 0.85F));
-        cachedLandG = Mth.lerp(0.35F, cachedLandG, Mth.clamp(g, 0.20F, 0.80F));
-        cachedLandB = Mth.lerp(0.35F, cachedLandB, Mth.clamp(b, 0.12F, 0.70F));
+        var level = mc.level;
+        int centerX = Mth.floor(camPos.x);
+        int centerZ = Mth.floor(camPos.z);
+        int half = GRID_SIZE / 2;
+
+        float sumR = 0.0F;
+        float sumG = 0.0F;
+        float sumB = 0.0F;
+        int count = 0;
+
+        for (int gz = 0; gz < GRID_SIZE; gz++) {
+            int wz = centerZ + (gz - half) * GRID_STEP;
+            for (int gx = 0; gx < GRID_SIZE; gx++) {
+                int wx = centerX + (gx - half) * GRID_STEP;
+                if (!level.hasChunkAt(new net.minecraft.core.BlockPos(wx, 64, wz))) {
+                    continue;
+                }
+                int wy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, wx, wz) - 1;
+                if (wy < level.getMinBuildHeight()) {
+                    continue;
+                }
+                var pos = new net.minecraft.core.BlockPos(wx, wy, wz);
+                var state = level.getBlockState(pos);
+                int rgb = state.getMapColor(level, pos).col;
+                if (rgb == 0) {
+                    continue;
+                }
+                float r = ((rgb >> 16) & 0xFF) / 255.0F;
+                float g = ((rgb >> 8) & 0xFF) / 255.0F;
+                float b = (rgb & 0xFF) / 255.0F;
+                int idx = gz * GRID_SIZE + gx;
+                GRID_R[idx] = r;
+                GRID_G[idx] = g;
+                GRID_B[idx] = b;
+                sumR += r;
+                sumG += g;
+                sumB += b;
+                count++;
+            }
+        }
+        if (count > 0) {
+            cachedLandR = sumR / count;
+            cachedLandG = sumG / count;
+            cachedLandB = sumB / count;
+            hasTerrainSample = true;
+        }
     }
 
     private static void renderSkyBackdrop(Matrix4f mat, float alpha) {
