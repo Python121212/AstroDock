@@ -51,11 +51,17 @@ public final class SpaceClientEvents {
 
     private static long suppressLoadingUntilMs = 0L;
 
-    // Lightweight cached ground color sampled from the Overworld biome below the player.
+    // Cached real terrain grid sampled from Overworld surface blocks/map colors.
+    private static final int GRID_SIZE = 16;
+    private static final int GRID_STEP = 6;
+    private static final float[] GRID_R = new float[GRID_SIZE * GRID_SIZE];
+    private static final float[] GRID_G = new float[GRID_SIZE * GRID_SIZE];
+    private static final float[] GRID_B = new float[GRID_SIZE * GRID_SIZE];
+    private static boolean hasTerrainSample = false;
     private static long lastBiomeSampleMs = 0L;
-    private static float cachedLandR = 0.18F;
-    private static float cachedLandG = 0.56F;
-    private static float cachedLandB = 0.28F;
+    private static float cachedLandR = 0.25F;
+    private static float cachedLandG = 0.62F;
+    private static float cachedLandB = 0.24F;
 
     static {
         Random rng = new Random(0xA5720D0CL);
