@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.python121212.astrodock.Config;
+import com.python121212.astrodock.space.AtmosphereZone;
 import com.python121212.astrodock.space.SpaceDimension;
 
 import net.minecraft.client.Minecraft;
@@ -25,9 +26,9 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 /**
  * Lightweight, seamless Overworld &lt;-&gt; Space visual bridge.
  *
- * <p>Instead of rendering two full worlds at once (which is heavy on GPU and
- * mobile/Zink devices), both dimensions share the exact same sky, starfield
- * and Earth-sphere projection formula across the boundary, and
+ * <p>Uses procedural geometry with zero extra textures or particles so it
+ * stays fast even on mobile/Zink GPUs. Both dimensions share the same sky,
+ * starfield and large Earth sphere across the boundary, and
  * {@link ReceivingLevelScreen} is suppressed during space transitions.</p>
  */
 public final class SpaceClientEvents {
@@ -38,11 +39,14 @@ public final class SpaceClientEvents {
     private static final float[] STAR_SIZE = new float[STAR_COUNT];
     private static final float[] STAR_BRIGHT = new float[STAR_COUNT];
 
-    private static final int SPHERE_LAT = 18;
-    private static final int SPHERE_LON = 28;
+    private static final int SPHERE_LAT = 22;
+    private static final int SPHERE_LON = 32;
 
-    private static final float EARTH_SKY_DIST = 85.0F;
-    private static final float EARTH_BOUNDARY_RADIUS = 32.0F;
+    // ~4x larger Earth than before for a dramatic orbital horizon.
+    private static final float EARTH_SKY_DIST = 165.0F;
+    private static final float EARTH_BOUNDARY_RADIUS = 128.0F;
+
+    private static final double OVERWORLD_EARTH_FADE_START = 340.0;
 
     private static long suppressLoadingUntilMs = 0L;
 
@@ -52,10 +56,10 @@ public final class SpaceClientEvents {
             double u = rng.nextDouble() * 2.0 - 1.0;
             double theta = rng.nextDouble() * Math.PI * 2.0;
             double r = Math.sqrt(Math.max(0.0, 1.0 - u * u));
-            STAR_X[i] = (float) (r * Math.cos(theta) * 115.0);
-            STAR_Y[i] = (float) (u * 115.0);
-            STAR_Z[i] = (float) (r * Math.sin(theta) * 115.0);
-            STAR_SIZE[i] = 0.35F + rng.nextFloat() * 0.45F;
+            STAR_X[i] = (float) (r * Math.cos(theta) * 220.0);
+            STAR_Y[i] = (float) (u * 220.0);
+            STAR_Z[i] = (float) (r * Math.sin(theta) * 220.0);
+            STAR_SIZE[i] = 0.65F + rng.nextFloat() * 0.85F;
             STAR_BRIGHT[i] = 0.70F + rng.nextFloat() * 0.30F;
         }
     }
@@ -63,10 +67,6 @@ public final class SpaceClientEvents {
     private SpaceClientEvents() {
     }
 
-    /**
-     * Suppresses vanilla's {@link ReceivingLevelScreen} when transitioning
-     * seamlessly between the Overworld upper atmosphere and {@code astrodock:space}.
-     */
     public static void onScreenOpening(ScreenEvent.Opening event) {
         if (!Config.SPACE_ENABLED.get()) {
             return;
@@ -139,9 +139,11 @@ public final class SpaceClientEvents {
 
         Vec3 camPos = event.getCamera().getPosition();
         float skyDarkness = inSpace ? 1.0F : SpaceDimension.getOverworldSpaceFactor(camPos.y);
-        float starAlpha = inSpace ? 1.0F : Mth.clamp((skyDarkness - 0.25F) / 0.75F, 0.0F, 1.0F);
-        // Fade Earth sphere in on the Overworld side so it matches Space seamlessly at the boundary.
-        float earthAlpha = inSpace ? 1.0F : Mth.clamp((skyDarkness - 0.35F) / 0.65F, 0.0F, 1.0F);
+        float starAlpha = inSpace ? 1.0F : Mth.clamp((skyDarkness - 0.30F) / 0.70F, 0.0F, 1.0F);
+        // Only start fading in Earth once the sky is already very dark (Y >= 340).
+        float earthAlpha = inSpace ? 1.0F : (float) AtmosphereZone.smooth01(
+                camPos.y, OVERWORLD_EARTH_FADE_START, SpaceDimension.OVERWORLD_EXIT_Y);
+
         if (skyDarkness <= 0.005F && starAlpha <= 0.005F && earthAlpha <= 0.005F) {
             return;
         }
@@ -155,7 +157,9 @@ public final class SpaceClientEvents {
         RenderSystem.disableCull();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        renderSkyBackdrop(baseMat, skyDarkness);
+        // Darken sky slightly faster once Earth begins appearing so the vanilla moon won't bleed through.
+        float backdropAlpha = Mth.clamp(Math.max(skyDarkness, earthAlpha * 0.95F), 0.0F, 1.0F);
+        renderSkyBackdrop(baseMat, backdropAlpha);
 
         if (starAlpha > 0.005F) {
             renderStars(baseMat, starAlpha);
@@ -165,10 +169,9 @@ public final class SpaceClientEvents {
             float radius;
             if (inSpace) {
                 float altitude = (float) Math.max(0.0, camPos.y - SpaceDimension.SPACE_ENTRY_Y);
-                radius = Mth.clamp(EARTH_BOUNDARY_RADIUS - altitude * 0.06F, 12.0F, EARTH_BOUNDARY_RADIUS);
+                radius = Mth.clamp(EARTH_BOUNDARY_RADIUS - altitude * 0.22F, 48.0F, EARTH_BOUNDARY_RADIUS);
             } else {
-                // Smoothly grow into EARTH_BOUNDARY_RADIUS right as we cross into space.
-                radius = Mth.lerp(earthAlpha, EARTH_BOUNDARY_RADIUS * 1.15F, EARTH_BOUNDARY_RADIUS);
+                radius = EARTH_BOUNDARY_RADIUS;
             }
             renderEarthSphere(baseMat, radius, earthAlpha);
         }
@@ -180,7 +183,7 @@ public final class SpaceClientEvents {
     }
 
     private static void renderSkyBackdrop(Matrix4f mat, float alpha) {
-        float s = 150.0F;
+        float s = 280.0F;
         BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         // -Y (bottom)
         buffer.addVertex(mat, -s, -s, -s).setColor(0.0F, 0.0F, 0.0F, alpha);
@@ -240,10 +243,13 @@ public final class SpaceClientEvents {
     }
 
     private static void renderEarthSphere(Matrix4f baseMat, float radius, float alpha) {
-        Matrix4f earthMat = new Matrix4f(baseMat).translate(0.0F, -EARTH_SKY_DIST, 0.0F);
-        // Soft atmospheric outer glow
-        drawAtmosphereHalo(earthMat, radius * 1.14F, alpha * 0.24F);
-        // Earth surface with simple procedural ocean / land / cloud variation
+        // Tilt the sphere so poles are never directly centered below the player.
+        Matrix4f earthMat = new Matrix4f(baseMat)
+                .translate(0.0F, -EARTH_SKY_DIST, 0.0F)
+                .rotateX((float) Math.toRadians(68.0))
+                .rotateZ((float) Math.toRadians(22.0));
+
+        drawAtmosphereHalo(earthMat, radius * 1.08F, alpha * 0.24F);
         drawEarthSurface(earthMat, radius, alpha);
     }
 
@@ -282,13 +288,13 @@ public final class SpaceClientEvents {
         for (int i = 0; i < SPHERE_LAT; i++) {
             double theta0 = Math.PI * ((double) i / SPHERE_LAT - 0.5);
             double theta1 = Math.PI * ((double) (i + 1) / SPHERE_LAT - 0.5);
-            float y0 = (float) Math.sin(theta0) * radius;
-            float y1 = (float) Math.sin(theta1) * radius;
-            float r0 = (float) Math.cos(theta0) * radius;
-            float r1 = (float) Math.cos(theta1) * radius;
+            float ny0 = (float) Math.sin(theta0);
+            float ny1 = (float) Math.sin(theta1);
+            float cr0 = (float) Math.cos(theta0);
+            float cr1 = (float) Math.cos(theta1);
 
-            float shade0 = 0.65F + 0.35F * (float) Math.sin(theta0);
-            float shade1 = 0.65F + 0.35F * (float) Math.sin(theta1);
+            float shade0 = 0.68F + 0.32F * ny0;
+            float shade1 = 0.68F + 0.32F * ny1;
 
             for (int j = 0; j < SPHERE_LON; j++) {
                 double phi0 = 2.0 * Math.PI * ((double) j / SPHERE_LON);
@@ -298,17 +304,21 @@ public final class SpaceClientEvents {
                 float c1 = (float) Math.cos(phi1);
                 float s1 = (float) Math.sin(phi1);
 
-                // Simple deterministic land/ocean/cloud pattern (zero textures needed).
-                double n = Math.sin(theta0 * 4.5 + phi0 * 3.0) * Math.cos(phi0 * 2.0 - theta0 * 2.5);
+                // Unit-sphere 3D coordinates (no radial pole pinching).
+                float nx = cr0 * c0;
+                float nz = cr0 * s0;
+                double n = Math.sin(nx * 3.8 + ny0 * 2.1) * Math.cos(nz * 3.4 - ny0 * 2.9)
+                        + 0.35 * Math.sin((nx + nz) * 6.0 + ny0 * 4.0);
+
                 float cr;
                 float cg;
                 float cb;
-                if (n > 0.55) {
+                if (n > 0.62) {
                     // Clouds
                     cr = 0.90F;
                     cg = 0.93F;
                     cb = 0.98F;
-                } else if (n > 0.15) {
+                } else if (n > 0.12) {
                     // Land
                     cr = 0.18F;
                     cg = 0.56F;
@@ -319,6 +329,11 @@ public final class SpaceClientEvents {
                     cg = 0.34F;
                     cb = 0.80F;
                 }
+
+                float r0 = cr0 * radius;
+                float r1 = cr1 * radius;
+                float y0 = ny0 * radius;
+                float y1 = ny1 * radius;
 
                 buffer.addVertex(mat, r0 * c0, y0, r0 * s0).setColor(cr * shade0, cg * shade0, cb * shade0, a);
                 buffer.addVertex(mat, r0 * c1, y0, r0 * s1).setColor(cr * shade0, cg * shade0, cb * shade0, a);
