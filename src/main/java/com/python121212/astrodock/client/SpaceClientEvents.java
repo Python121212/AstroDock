@@ -51,6 +51,13 @@ public final class SpaceClientEvents {
 
     private static long suppressLoadingUntilMs = 0L;
 
+    // Smoothly damped Earth sphere dimensions to eliminate transition-frame pops.
+    private static boolean hasSmoothedEarth = false;
+    private static float smoothedRadius = EARTH_BOUNDARY_RADIUS;
+    private static float smoothedSkyDist = EARTH_SKY_DIST;
+    private static String lastDimensionKey = "";
+    private static long transitionCooldownUntilMs = 0L;
+
     // Cached real terrain grid sampled from Overworld surface blocks/map colors.
     private static final int GRID_SIZE = 16;
     private static final int GRID_STEP = 6;
@@ -151,6 +158,13 @@ public final class SpaceClientEvents {
         }
 
         Vec3 camPos = event.getCamera().getPosition();
+        String dimKey = mc.level.dimension().location().toString();
+        long now = System.currentTimeMillis();
+        if (!dimKey.equals(lastDimensionKey)) {
+            lastDimensionKey = dimKey;
+            transitionCooldownUntilMs = now + 1500L;
+        }
+
         float skyDarkness = inSpace ? 1.0F : SpaceDimension.getOverworldSpaceFactor(camPos.y);
         float starAlpha = inSpace ? 1.0F : Mth.clamp((skyDarkness - 0.30F) / 0.70F, 0.0F, 1.0F);
         // Continuous virtual altitude: 0.0 on BOTH sides of the transition boundary!
@@ -158,7 +172,7 @@ public final class SpaceClientEvents {
                 ? (camPos.y - SpaceDimension.SPACE_ARRIVAL_Y)
                 : (camPos.y - SpaceDimension.OVERWORLD_EXIT_Y);
 
-        if (!inSpace && camPos.y <= SpaceDimension.OVERWORLD_EXIT_Y) {
+        if (!inSpace && camPos.y <= SpaceDimension.OVERWORLD_EXIT_Y && now >= transitionCooldownUntilMs) {
             sampleOverworldLandColor(mc, camPos);
         }
 
@@ -187,12 +201,20 @@ public final class SpaceClientEvents {
         }
 
         if (earthAlpha > 0.005F) {
-            // Single smooth curve across both dimensions:
-            // - Rising in space (virtualAlt > 0): Earth shrinks gently as you move away.
-            // - Falling into Overworld (virtualAlt < 0): Earth grows larger as you fall toward it.
-            float radius = Mth.clamp(EARTH_BOUNDARY_RADIUS - (float) virtualAlt * 0.06F, 12.0F, 39.0F);
-            float skyDist = Mth.clamp(EARTH_SKY_DIST + (float) virtualAlt * 0.02F, 33.0F, 44.0F);
-            renderEarthSphere(baseMat, skyDist, radius, earthAlpha);
+            // Single smooth curve across both dimensions with per-frame damping:
+            float targetRadius = Mth.clamp(EARTH_BOUNDARY_RADIUS - (float) virtualAlt * 0.06F, 12.0F, 39.0F);
+            float targetSkyDist = Mth.clamp(EARTH_SKY_DIST + (float) virtualAlt * 0.02F, 33.0F, 44.0F);
+            if (!hasSmoothedEarth) {
+                smoothedRadius = targetRadius;
+                smoothedSkyDist = targetSkyDist;
+                hasSmoothedEarth = true;
+            } else {
+                smoothedRadius = Mth.lerp(0.18F, smoothedRadius, targetRadius);
+                smoothedSkyDist = Mth.lerp(0.18F, smoothedSkyDist, targetSkyDist);
+            }
+            renderEarthSphere(baseMat, smoothedSkyDist, smoothedRadius, earthAlpha);
+        } else {
+            hasSmoothedEarth = false;
         }
 
         RenderSystem.enableCull();
