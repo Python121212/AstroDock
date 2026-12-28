@@ -39,6 +39,7 @@ public class AstroDockClient {
         NeoForge.EVENT_BUS.addListener(GlueClientEvents::onRenderLevel);
 
         // Seamless atmosphere/space sky, stars and distant Earth sphere
+        NeoForge.EVENT_BUS.addListener(SpaceClientEvents::onScreenOpening);
         NeoForge.EVENT_BUS.addListener(SpaceClientEvents::onComputeFogColor);
         NeoForge.EVENT_BUS.addListener(SpaceClientEvents::onRenderLevel);
     }
