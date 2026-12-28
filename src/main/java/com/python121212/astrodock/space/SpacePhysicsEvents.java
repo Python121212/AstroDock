@@ -91,7 +91,10 @@ public final class SpacePhysicsEvents {
             if (!(mass > 0.0)) {
                 continue;
             }
-            var com = tracker.getLocalCenterOfMass();
+            var com = tracker.getCenterOfMass();
+            if (com == null) {
+                continue;
+            }
             SCRATCH_POS.set(com.x(), com.y(), com.z());
             double upwardAccel = SABLE_GRAVITY_MS2 * (1.0 - gravityFactor);
             SCRATCH_IMPULSE.set(0.0, mass * upwardAccel * TICK_SECONDS, 0.0);
