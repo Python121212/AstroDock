@@ -46,9 +46,15 @@ public final class SpaceClientEvents {
     private static final float EARTH_SKY_DIST = 40.0F;
     private static final float EARTH_BOUNDARY_RADIUS = 31.0F;
 
-    private static final double OVERWORLD_EARTH_FADE_START = 340.0;
+    private static final double OVERWORLD_EARTH_FADE_START = 320.0;
 
     private static long suppressLoadingUntilMs = 0L;
+
+    // Lightweight cached ground color sampled from the Overworld biome below the player.
+    private static long lastBiomeSampleMs = 0L;
+    private static float cachedLandR = 0.18F;
+    private static float cachedLandG = 0.56F;
+    private static float cachedLandB = 0.28F;
 
     static {
         Random rng = new Random(0xA5720D0CL);
@@ -140,9 +146,17 @@ public final class SpaceClientEvents {
         Vec3 camPos = event.getCamera().getPosition();
         float skyDarkness = inSpace ? 1.0F : SpaceDimension.getOverworldSpaceFactor(camPos.y);
         float starAlpha = inSpace ? 1.0F : Mth.clamp((skyDarkness - 0.30F) / 0.70F, 0.0F, 1.0F);
-        // Only start fading in Earth once the sky is already very dark (Y >= 340).
+        // Continuous virtual altitude: 0.0 on BOTH sides of the transition boundary!
+        double virtualAlt = inSpace
+                ? (camPos.y - SpaceDimension.SPACE_ARRIVAL_Y)
+                : (camPos.y - SpaceDimension.OVERWORLD_EXIT_Y);
+
+        if (!inSpace && camPos.y <= SpaceDimension.OVERWORLD_EXIT_Y) {
+            sampleOverworldLandColor(mc, camPos);
+        }
+
         float earthAlpha = inSpace ? 1.0F : (float) AtmosphereZone.smooth01(
-                camPos.y, OVERWORLD_EARTH_FADE_START, SpaceDimension.OVERWORLD_EXIT_Y);
+                camPos.y, OVERWORLD_EARTH_FADE_START, SpaceDimension.OVERWORLD_EXIT_Y - 12.0);
 
         if (skyDarkness <= 0.005F && starAlpha <= 0.005F && earthAlpha <= 0.005F) {
             return;
@@ -166,20 +180,35 @@ public final class SpaceClientEvents {
         }
 
         if (earthAlpha > 0.005F) {
-            float radius;
-            if (inSpace) {
-                float altitude = (float) Math.max(0.0, camPos.y - SpaceDimension.SPACE_ENTRY_Y);
-                radius = Mth.clamp(EARTH_BOUNDARY_RADIUS - altitude * 0.055F, 12.0F, EARTH_BOUNDARY_RADIUS);
-            } else {
-                radius = EARTH_BOUNDARY_RADIUS;
-            }
-            renderEarthSphere(baseMat, radius, earthAlpha);
+            // Single smooth curve across both dimensions:
+            // - Rising in space (virtualAlt > 0): Earth shrinks gently as you move away.
+            // - Falling into Overworld (virtualAlt < 0): Earth grows larger as you fall toward it.
+            float radius = Mth.clamp(EARTH_BOUNDARY_RADIUS - (float) virtualAlt * 0.06F, 12.0F, 39.0F);
+            float skyDist = Mth.clamp(EARTH_SKY_DIST + (float) virtualAlt * 0.02F, 33.0F, 44.0F);
+            renderEarthSphere(baseMat, skyDist, radius, earthAlpha);
         }
 
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
+    }
+
+    private static void sampleOverworldLandColor(Minecraft mc, Vec3 camPos) {
+        long now = System.currentTimeMillis();
+        if (now - lastBiomeSampleMs < 2000L || mc.level == null) {
+            return;
+        }
+        lastBiomeSampleMs = now;
+        var pos = net.minecraft.core.BlockPos.containing(camPos.x, 64.0, camPos.z);
+        var biome = mc.level.getBiome(pos).value();
+        int grass = biome.getGrassColor(camPos.x, camPos.z);
+        float r = ((grass >> 16) & 0xFF) / 255.0F;
+        float g = ((grass >> 8) & 0xFF) / 255.0F;
+        float b = (grass & 0xFF) / 255.0F;
+        cachedLandR = Mth.lerp(0.35F, cachedLandR, Mth.clamp(r, 0.12F, 0.85F));
+        cachedLandG = Mth.lerp(0.35F, cachedLandG, Mth.clamp(g, 0.20F, 0.80F));
+        cachedLandB = Mth.lerp(0.35F, cachedLandB, Mth.clamp(b, 0.12F, 0.70F));
     }
 
     private static void renderSkyBackdrop(Matrix4f mat, float alpha) {
@@ -242,10 +271,10 @@ public final class SpaceClientEvents {
         }
     }
 
-    private static void renderEarthSphere(Matrix4f baseMat, float radius, float alpha) {
+    private static void renderEarthSphere(Matrix4f baseMat, float skyDist, float radius, float alpha) {
         // Tilt the sphere so poles are never directly centered below the player.
         Matrix4f earthMat = new Matrix4f(baseMat)
-                .translate(0.0F, -EARTH_SKY_DIST, 0.0F)
+                .translate(0.0F, -skyDist, 0.0F)
                 .rotateX((float) Math.toRadians(68.0))
                 .rotateZ((float) Math.toRadians(22.0));
 
@@ -319,10 +348,10 @@ public final class SpaceClientEvents {
                     cg = 0.93F;
                     cb = 0.98F;
                 } else if (n > 0.12) {
-                    // Land
-                    cr = 0.18F;
-                    cg = 0.56F;
-                    cb = 0.28F;
+                    // Land tinted by the sampled Overworld biome color below the player.
+                    cr = cachedLandR;
+                    cg = cachedLandG;
+                    cb = cachedLandB;
                 } else {
                     // Deep ocean
                     cr = 0.08F;
