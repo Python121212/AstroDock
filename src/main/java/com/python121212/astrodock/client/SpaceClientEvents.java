@@ -242,10 +242,10 @@ public final class SpaceClientEvents {
         }
     }
 
-    private static void renderEarthSphere(Matrix4f baseMat, float radius, float alpha) {
+    private static void renderEarthSphere(Matrix4f baseMat, float skyDist, float radius, float alpha) {
         // Tilt the sphere so poles are never directly centered below the player.
         Matrix4f earthMat = new Matrix4f(baseMat)
-                .translate(0.0F, -EARTH_SKY_DIST, 0.0F)
+                .translate(0.0F, -skyDist, 0.0F)
                 .rotateX((float) Math.toRadians(68.0))
                 .rotateZ((float) Math.toRadians(22.0));
 
@@ -319,10 +319,10 @@ public final class SpaceClientEvents {
                     cg = 0.93F;
                     cb = 0.98F;
                 } else if (n > 0.12) {
-                    // Land
-                    cr = 0.18F;
-                    cg = 0.56F;
-                    cb = 0.28F;
+                    // Land tinted by the sampled Overworld biome color below the player.
+                    cr = cachedLandR;
+                    cg = cachedLandG;
+                    cb = cachedLandB;
                 } else {
                     // Deep ocean
                     cr = 0.08F;
