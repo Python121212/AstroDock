@@ -43,8 +43,8 @@ public final class SpaceClientEvents {
     private static final int SPHERE_LON = 32;
 
     // ~4x larger Earth than before for a dramatic orbital horizon.
-    private static final float EARTH_SKY_DIST = 165.0F;
-    private static final float EARTH_BOUNDARY_RADIUS = 128.0F;
+    private static final float EARTH_SKY_DIST = 40.0F;
+    private static final float EARTH_BOUNDARY_RADIUS = 31.0F;
 
     private static final double OVERWORLD_EARTH_FADE_START = 340.0;
 
@@ -56,10 +56,10 @@ public final class SpaceClientEvents {
             double u = rng.nextDouble() * 2.0 - 1.0;
             double theta = rng.nextDouble() * Math.PI * 2.0;
             double r = Math.sqrt(Math.max(0.0, 1.0 - u * u));
-            STAR_X[i] = (float) (r * Math.cos(theta) * 220.0);
-            STAR_Y[i] = (float) (u * 220.0);
-            STAR_Z[i] = (float) (r * Math.sin(theta) * 220.0);
-            STAR_SIZE[i] = 0.65F + rng.nextFloat() * 0.85F;
+            STAR_X[i] = (float) (r * Math.cos(theta) * 50.0);
+            STAR_Y[i] = (float) (u * 50.0);
+            STAR_Z[i] = (float) (r * Math.sin(theta) * 50.0);
+            STAR_SIZE[i] = 0.16F + rng.nextFloat() * 0.22F;
             STAR_BRIGHT[i] = 0.70F + rng.nextFloat() * 0.30F;
         }
     }
@@ -169,7 +169,7 @@ public final class SpaceClientEvents {
             float radius;
             if (inSpace) {
                 float altitude = (float) Math.max(0.0, camPos.y - SpaceDimension.SPACE_ENTRY_Y);
-                radius = Mth.clamp(EARTH_BOUNDARY_RADIUS - altitude * 0.22F, 48.0F, EARTH_BOUNDARY_RADIUS);
+                radius = Mth.clamp(EARTH_BOUNDARY_RADIUS - altitude * 0.055F, 12.0F, EARTH_BOUNDARY_RADIUS);
             } else {
                 radius = EARTH_BOUNDARY_RADIUS;
             }
@@ -183,7 +183,7 @@ public final class SpaceClientEvents {
     }
 
     private static void renderSkyBackdrop(Matrix4f mat, float alpha) {
-        float s = 280.0F;
+        float s = 40.0F;
         BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         // -Y (bottom)
         buffer.addVertex(mat, -s, -s, -s).setColor(0.0F, 0.0F, 0.0F, alpha);
