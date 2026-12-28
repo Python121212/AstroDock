@@ -32,7 +32,7 @@ public final class SpaceDimension {
     /** Altitude in {@code astrodock:space} where falling entities re-enter Overworld. */
     public static final double SPACE_ENTRY_Y = 32.0;
     /** Arrival Y inside Overworld when falling back down from space. */
-    public static final double OVERWORLD_ENTRY_Y = 360.0;
+    public static final double OVERWORLD_ENTRY_Y = 352.0;
 
     /** Overworld altitude where sky darkening and gentle low gravity begin. */
     public static final double OVERWORLD_ATMO_START_Y = 220.0;
