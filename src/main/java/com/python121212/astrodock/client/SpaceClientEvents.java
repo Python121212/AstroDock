@@ -46,7 +46,8 @@ public final class SpaceClientEvents {
     private static final float EARTH_SKY_DIST = 40.0F;
     private static final float EARTH_BOUNDARY_RADIUS = 31.0F;
 
-    private static final double OVERWORLD_EARTH_FADE_START = 320.0;
+    private static final double OVERWORLD_EARTH_FADE_START = 300.0;
+    private static final double OVERWORLD_EARTH_OPAQUE_Y = 340.0;
 
     private static long suppressLoadingUntilMs = 0L;
 
