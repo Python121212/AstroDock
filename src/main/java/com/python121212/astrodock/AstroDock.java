@@ -23,6 +23,7 @@ import com.python121212.astrodock.integration.TaczBulletIntegration;
 import com.python121212.astrodock.item.SuperGlueItem;
 import com.python121212.astrodock.network.SubLevelHitPackets;
 import com.python121212.astrodock.physics.FallSoundEvents;
+import com.python121212.astrodock.space.SpacePhysicsEvents;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -101,6 +102,9 @@ public class AstroDock {
 
         // Landing/thud sounds whose volume follows speed, tumbling and mass
         NeoForge.EVENT_BUS.addListener(FallSoundEvents::onServerTick);
+
+        // Seamless high-altitude / space gravity reduction (Y = 1,600 .. 10,000+)
+        NeoForge.EVENT_BUS.addListener(SpacePhysicsEvents::onLevelTick);
 
         // Super Glue areas are cached per dimension; drop that cache when
         // the server stops, otherwise a different save opened in the same
