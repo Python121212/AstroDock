@@ -183,7 +183,7 @@ public final class SpaceClientEvents {
     }
 
     private static void renderSkyBackdrop(Matrix4f mat, float alpha) {
-        float s = 280.0F;
+        float s = 40.0F;
         BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         // -Y (bottom)
         buffer.addVertex(mat, -s, -s, -s).setColor(0.0F, 0.0F, 0.0F, alpha);
