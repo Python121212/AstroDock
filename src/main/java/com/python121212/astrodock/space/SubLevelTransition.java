@@ -42,18 +42,26 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * single {@link ServerLevel}, so a ship cannot simply be re-parented. Instead this copies the
  * plot into the destination container, keeps the pose and velocity, and removes the original.</p>
  *
- * <p>The destination sub-level is given a <b>fresh UUID</b> and every reference to the old UUID
- * inside the saved plot is rewritten, so it spawns on clients exactly like a newly assembled ship.
- * Re-using the old UUID made Sable's tracking system believe clients already knew the sub-level,
- * which left the ship invisible after a transition. Spawning is also delayed by
- * {@link #SPAWN_DELAY_TICKS} ticks so the client has finished switching dimensions.</p>
+ * <p>Three things matter for correctness:</p>
+ * <ul>
+ *   <li>The destination sub-level gets a <b>fresh UUID</b> and every reference to the old UUID in
+ *       the saved plot is rewritten, so it spawns on clients exactly like a newly assembled ship.</li>
+ *   <li>Destination plots are picked from the container's <b>occupancy bitset</b> (which includes
+ *       sub-levels that are currently unloaded) and are searched <b>from the top of the grid</b>,
+ *       so a transfer never steals the plot of a ship that is merely parked/unloaded.</li>
+ *   <li>The ship is spawned a few ticks after the original is removed, so Sable ejects the crew
+ *       into world space first and the clients on the other side have switched dimensions.</li>
+ * </ul>
  */
 public final class SubLevelTransition {
-    /** Vertical slack used when collecting entities that ride along with a ship. */
-    private static final double ENTITY_MARGIN = 1.5;
+    /** Slack used when collecting entities that ride along with a ship. */
+    private static final double ENTITY_MARGIN = 2.0;
 
     /** Ticks to wait after the crew is moved before the ship is spawned on the other side. */
     private static final int SPAWN_DELAY_TICKS = 3;
+
+    /** Radius in which players are nudged so their chunk view is refreshed after a spawn. */
+    private static final double TRACKING_NUDGE_RADIUS = 128.0;
 
     private static final int TAG_COMPOUND = Tag.TAG_COMPOUND;
 
@@ -63,8 +71,8 @@ public final class SubLevelTransition {
     }
 
     /**
-     * Starts a transfer. The riders are moved immediately (so the destination level is loaded and
-     * the client has switched dimensions) while the ship itself is spawned a few ticks later.
+     * Starts a transfer. The original sub-level is removed immediately (which makes Sable eject the
+     * crew into world space) and the ship itself is spawned in the destination a few ticks later.
      *
      * @return {@code true} when the transfer was accepted
      */
@@ -102,6 +110,7 @@ public final class SubLevelTransition {
         Vector3d linearVelocity = new Vector3d();
         Vector3d angularVelocity = new Vector3d();
         ChunkPos sourceOrigin;
+        BoundingBox3dc bounds = subLevel.boundingBox();
         try {
             plotTag = sourcePlot.save();
             PhysicsPipeline sourcePipeline = sourceContainer.physicsSystem().getPipeline();
@@ -116,11 +125,14 @@ public final class SubLevelTransition {
         Pose3d targetPose = new Pose3d(sourcePose);
         targetPose.position().set(sourcePos.x, targetY, sourcePos.z);
 
-        double dy = targetY - sourcePos.y();
-        List<Rider> riders = carryEntities(subLevel, target, dy);
-
         UUID oldUuid = subLevel.getUniqueId();
         String name = subLevel.getName();
+        double dy = targetY - sourcePos.y();
+
+        // Remove first: Sable ejects everything inside the hull (players on deck, loose items,
+        // mobs in the plot space) into world space at the old position, where we can pick it up.
+        sourceContainer.removeSubLevel(subLevel, SubLevelRemovalReason.REMOVED);
+        List<Rider> riders = carryEntities(source, target, bounds, dy);
 
         PENDING.add(new PendingTransfer(
                 target,
@@ -133,8 +145,6 @@ public final class SubLevelTransition {
                 oldUuid,
                 riders,
                 SPAWN_DELAY_TICKS));
-
-        sourceContainer.removeSubLevel(subLevel, SubLevelRemovalReason.REMOVED);
 
         AstroDock.LOGGER.info("[AstroDock] queued sub-level {} ({} riders) {} -> {} at Y {}",
                 oldUuid, riders.size(), source.dimension().location(), target.dimension().location(), targetY);
@@ -176,6 +186,124 @@ public final class SubLevelTransition {
         PENDING.clear();
     }
 
+    /**
+     * Relocates every loaded sub-level of {@code level} that sits in the lower part of the plot grid
+     * to a free plot near the top of the grid.
+     *
+     * <p>Sable hands out plots from the bottom of the grid, and a ship that is unloaded (parked) is
+     * not part of the container's occupancy until it is loaded again. Moving our own ships out of
+     * that low region keeps them from ever colliding with a parked ship, and also repairs saves
+     * where such a collision already happened: once the blocker moves away, the parked ship can be
+     * loaded again.</p>
+     *
+     * @return how many sub-levels were moved
+     */
+    public static int rescueLowPlots(ServerLevel level) {
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null) {
+            return 0;
+        }
+        int threshold = (1 << container.getLogSideLength()) * (1 << container.getLogSideLength()) / 4;
+        int moved = 0;
+
+        for (ServerSubLevel subLevel : new ArrayList<>(container.getAllSubLevels())) {
+            if (subLevel.isRemoved() || subLevel.getPlot() == null) {
+                continue;
+            }
+            int index = plotIndex(container, subLevel.getPlot());
+            if (index < 0 || index >= threshold) {
+                continue;
+            }
+            if (relocate(container, subLevel)) {
+                moved++;
+            }
+        }
+
+        if (moved > 0) {
+            AstroDock.LOGGER.info("[AstroDock] relocated {} sub-level(s) out of the low plot region in {}",
+                    moved, level.dimension().location());
+        }
+        return moved;
+    }
+
+    private static int plotIndex(ServerSubLevelContainer container, ServerLevelPlot plot) {
+        int localX = plot.plotPos.x - container.getOrigin().x;
+        int localZ = plot.plotPos.z - container.getOrigin().y;
+        int side = 1 << container.getLogSideLength();
+        if (localX < 0 || localZ < 0 || localX >= side || localZ >= side) {
+            return -1;
+        }
+        return container.getIndex(localX, localZ);
+    }
+
+    /** Copies a loaded sub-level into a fresh plot of the same container, keeping its world position. */
+    private static boolean relocate(ServerSubLevelContainer container, ServerSubLevel subLevel) {
+        ServerLevelPlot sourcePlot = subLevel.getPlot();
+        Pose3d pose = new Pose3d(subLevel.logicalPose());
+        UUID oldUuid = subLevel.getUniqueId();
+        String name = subLevel.getName();
+        Vector3d linearVelocity = new Vector3d();
+        Vector3d angularVelocity = new Vector3d();
+
+        CompoundTag plotTag;
+        ChunkPos sourceOrigin;
+        try {
+            plotTag = sourcePlot.save();
+            PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
+            pipeline.getLinearVelocity(subLevel, linearVelocity);
+            pipeline.getAngularVelocity(subLevel, angularVelocity);
+            sourceOrigin = sourcePlot.toGlobal(new ChunkPos(0, 0));
+        } catch (Throwable throwable) {
+            AstroDock.LOGGER.error("[AstroDock] failed to serialize sub-level {} while relocating", oldUuid, throwable);
+            return false;
+        }
+
+        int[] target = findFreePlot(container);
+        if (target == null) {
+            return false;
+        }
+
+        UUID newUuid = UUID.randomUUID();
+        ServerSubLevel copy;
+        try {
+            SubLevel allocated = container.allocateSubLevel(newUuid, target[0], target[1], pose);
+            if (!(allocated instanceof ServerSubLevel serverSubLevel)) {
+                return false;
+            }
+            copy = serverSubLevel;
+        } catch (Throwable throwable) {
+            AstroDock.LOGGER.error("[AstroDock] failed to allocate a plot for {}", oldUuid, throwable);
+            return false;
+        }
+
+        ServerLevelPlot targetPlot = copy.getPlot();
+        try {
+            rebasePlotTag(plotTag, sourceOrigin, targetPlot, oldUuid, newUuid);
+            targetPlot.load(plotTag);
+        } catch (Throwable throwable) {
+            container.removeSubLevel(copy, SubLevelRemovalReason.REMOVED);
+            AstroDock.LOGGER.error("[AstroDock] failed to load relocated sub-level {}", oldUuid, throwable);
+            return false;
+        }
+
+        PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
+        copy.logicalPose().set(pose);
+        pipeline.teleport(copy, pose.position(), pose.orientation());
+        copy.updateLastPose();
+        pipeline.addLinearAndAngularVelocity(copy, linearVelocity, angularVelocity);
+        if (name != null) {
+            copy.setName(name);
+        }
+        copy.updateBoundingBox();
+        copy.forceUpdateGlobalBounds();
+
+        container.removeSubLevel(subLevel, SubLevelRemovalReason.REMOVED);
+
+        AstroDock.LOGGER.info("[AstroDock] relocated sub-level {} as {} to plot ({}, {})",
+                oldUuid, newUuid, target[0], target[1]);
+        return true;
+    }
+
     private static boolean spawn(PendingTransfer pending) {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(pending.target);
         if (container == null) {
@@ -189,14 +317,29 @@ public final class SubLevelTransition {
         }
 
         UUID newUuid = UUID.randomUUID();
-        SubLevel allocated = container.allocateSubLevel(newUuid, plot[0], plot[1], pending.pose);
-        if (!(allocated instanceof ServerSubLevel copy)) {
+        ServerSubLevel copy;
+        try {
+            SubLevel allocated = container.allocateSubLevel(newUuid, plot[0], plot[1], pending.pose);
+            if (!(allocated instanceof ServerSubLevel serverSubLevel)) {
+                return false;
+            }
+            copy = serverSubLevel;
+        } catch (Throwable throwable) {
+            AstroDock.LOGGER.error("[AstroDock] failed to allocate plot ({}, {}) in {}",
+                    plot[0], plot[1], pending.target.dimension().location(), throwable);
             return false;
         }
 
         ServerLevelPlot targetPlot = copy.getPlot();
-        rebasePlotTag(pending.plotTag, pending.sourceOrigin, targetPlot, pending.oldUuid, newUuid);
-        targetPlot.load(pending.plotTag);
+        try {
+            rebasePlotTag(pending.plotTag, pending.sourceOrigin, targetPlot, pending.oldUuid, newUuid);
+            targetPlot.load(pending.plotTag);
+        } catch (Throwable throwable) {
+            container.removeSubLevel(copy, SubLevelRemovalReason.REMOVED);
+            AstroDock.LOGGER.error("[AstroDock] failed to load transferred sub-level {} in {}",
+                    pending.oldUuid, pending.target.dimension().location(), throwable);
+            return false;
+        }
 
         PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
         copy.logicalPose().set(pending.pose);
@@ -209,8 +352,8 @@ public final class SubLevelTransition {
         copy.updateBoundingBox();
         copy.forceUpdateGlobalBounds();
 
-        // Re-pin the crew: they spent a few ticks in the destination level while the ship was
-        // still being restored, so put them back on the exact spot relative to the hull.
+        // Re-pin the crew: they spent a few ticks in the destination level while the ship was still
+        // being restored, so put them back on the exact spot relative to the hull.
         for (Rider rider : pending.riders) {
             Entity entity = pending.target.getEntity(rider.id());
             if (entity != null) {
@@ -218,21 +361,44 @@ public final class SubLevelTransition {
             }
         }
 
-        AstroDock.LOGGER.info("[AstroDock] spawned sub-level {} as {} in {} at {} ({} riders re-placed)",
-                pending.oldUuid, newUuid, pending.target.dimension().location(), pending.pose.position(), pending.riders.size());
+        nudgeTracking(pending.target, pending.pose.position());
+
+        AstroDock.LOGGER.info("[AstroDock] spawned sub-level {} as {} in {} at {} plot ({}, {}) ({} riders re-placed)",
+                pending.oldUuid, newUuid, pending.target.dimension().location(), pending.pose.position(),
+                plot[0], plot[1], pending.riders.size());
         return true;
     }
 
     /**
-     * Finds a free local plot in {@code container}.
+     * Forces nearby players to refresh their chunk view so the freshly spawned sub-level is picked
+     * up by Sable's tracking even if the first spawn packet raced the dimension change.
+     */
+    private static void nudgeTracking(ServerLevel level, Vector3d position) {
+        for (ServerPlayer player : level.players()) {
+            double dx = player.getX() - position.x;
+            double dy = player.getY() - position.y;
+            double dz = player.getZ() - position.z;
+            if (dx * dx + dy * dy + dz * dz > TRACKING_NUDGE_RADIUS * TRACKING_NUDGE_RADIUS) {
+                continue;
+            }
+            player.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+        }
+    }
+
+    /**
+     * Finds a free plot in {@code container}, searching from the top of the grid.
+     *
+     * <p>Sable's own allocator starts at the bottom and a parked (unloaded) ship is not part of
+     * {@link ServerSubLevelContainer#getOccupancy()} until it loads again, so the top of the grid is
+     * both free and far away from the plots Sable hands out.</p>
      *
      * @return {@code {localPlotX, localPlotZ}} or {@code null} when the destination grid is full
      */
     private static int[] findFreePlot(ServerSubLevelContainer container) {
         int side = 1 << container.getLogSideLength();
-        for (int x = 0; x < side; x++) {
-            for (int z = 0; z < side; z++) {
-                if (container.getSubLevel(x, z) == null) {
+        for (int x = side - 1; x >= 0; x--) {
+            for (int z = side - 1; z >= 0; z--) {
+                if (!container.getOccupancy().get(container.getIndex(x, z))) {
                     return new int[] { x, z };
                 }
             }
@@ -329,14 +495,17 @@ public final class SubLevelTransition {
     }
 
     /**
-     * Teleports every entity standing on or inside the sub-level to the destination, preserving
-     * its pose relative to the ship.
+     * Teleports every entity that was riding the sub-level to the destination, preserving its pose
+     * relative to the ship.
      *
      * @return the riders and the exact destination position each of them should end up at
      */
-    private static List<Rider> carryEntities(ServerSubLevel subLevel, ServerLevel target, double dy) {
+    private static List<Rider> carryEntities(
+            ServerLevel source,
+            ServerLevel target,
+            BoundingBox3dc bounds,
+            double dy) {
         List<Rider> riders = new ArrayList<>();
-        BoundingBox3dc bounds = subLevel.boundingBox();
         if (bounds == null) {
             return riders;
         }
@@ -349,7 +518,6 @@ public final class SubLevelTransition {
                 bounds.maxY() + ENTITY_MARGIN,
                 bounds.maxZ() + ENTITY_MARGIN);
 
-        ServerLevel source = subLevel.getLevel();
         List<Entity> entities = source.getEntities((Entity) null, area,
                 entity -> !entity.isRemoved() && !entity.isPassenger());
         for (Entity entity : entities) {

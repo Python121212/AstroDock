@@ -834,3 +834,24 @@
   - `AstroDock.java`: `ServerTickEvent.Post` で保留中の移送を進めるリスナーを登録、
     `ServerStoppedEvent` で保留リストをクリア
   - `gradle.properties` を `0.0.1.3` に更新
+  31. 「消えた」＋latest.log（2回目: `[AstroDock] queued/spawned` は出ている / `Plot already exists at 0, 0`）
+     → 移送は成功していたが、移送船がアンロード中（駐機中）の船のプロットを奪っていた不具合を修正
+- ユーザーの発言: 「消えた」
+- ログから分かったこと:
+  - `[AstroDock] queued sub-level 7afdcdaf… (0 riders)` → `spawned … as f44fa107…` = 移送自体は成功
+  - 2秒後に `Failed to load sub-level HalfLoadedSublevel[uuid=8606f4dc…]` /
+    `java.lang.IllegalArgumentException: Plot already exists at 0, 0`
+    → 前回この宇宙に置いた船（v0.0.1.2 で移送された pose y=64 の船）がロードできず消えた
+  - 原因: 空きプロット判定に `getSubLevel(x,z) == null` を使っていたため、**アンロード中で
+    occupancy にしか存在しないプロット**を空きと誤判定して奪っていた
+- エージェントがやったこと:
+  - 空きプロット判定を `container.getOccupancy().get(container.getIndex(x,z))` に変更
+  - プロットは **グリッドの上端から** 探すように変更（Sable は下端から払い出すため、
+    駐機中の船と衝突しにくい）
+  - 移送順序を変更: 先に元の船を削除 → Sable が船内のエンティティ（甲板のプレイヤー等）を
+    ワールド空間へ蹴り出す → その範囲のエンティティを移送先へ転送。
+    「0 riders」で乗員が置き去りになる問題を解消
+  - スポーン直後に付近プレイヤーのチャンク追跡を再評価（表示されない場合の保険）
+  - `/astrodock rescue` を追加: 現在のディメンションの船を高いプロット領域へ移動させる
+    復旧コマンド（奪われた駐機船を復活させるため。実行後ワールド再読み込みが必要）
+  - `gradle.properties` を `0.0.1.4` に更新

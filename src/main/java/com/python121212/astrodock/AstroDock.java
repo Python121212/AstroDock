@@ -23,6 +23,7 @@ import com.python121212.astrodock.integration.TaczBulletIntegration;
 import com.python121212.astrodock.item.SuperGlueItem;
 import com.python121212.astrodock.network.SubLevelHitPackets;
 import com.python121212.astrodock.physics.FallSoundEvents;
+import com.python121212.astrodock.space.SpaceCommands;
 import com.python121212.astrodock.space.SpacePhysicsEvents;
 import com.python121212.astrodock.space.SubLevelTransition;
 import net.neoforged.bus.api.IEventBus;
@@ -110,6 +111,9 @@ public class AstroDock {
         // Ships queued for a dimension transfer are spawned a few ticks later, once the
         // clients on the other side have finished switching dimensions.
         NeoForge.EVENT_BUS.addListener(SubLevelTransition::onServerTick);
+
+        // /astrodock rescue: repairs plots stolen from parked (unloaded) ships
+        NeoForge.EVENT_BUS.addListener(SpaceCommands::onRegisterCommands);
 
         // Super Glue areas are cached per dimension; drop that cache when
         // the server stops, otherwise a different save opened in the same
