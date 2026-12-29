@@ -228,7 +228,7 @@ public final class SubLevelTransition {
 
     private static int plotIndex(ServerSubLevelContainer container, ServerLevelPlot plot) {
         int localX = plot.plotPos.x - container.getOrigin().x;
-        int localZ = plot.plotPos.z - container.getOrigin().z;
+        int localZ = plot.plotPos.z - container.getOrigin().y;
         int side = 1 << container.getLogSideLength();
         if (localX < 0 || localZ < 0 || localX >= side || localZ >= side) {
             return -1;
