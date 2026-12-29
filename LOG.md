@@ -787,3 +787,24 @@
   26. 「物理化解除後、もう一度物理化したら1ブロックしかできない問題を直して」→ 接着範囲の保存基準の座標系混在を修正し、解除後も接着が残るようにした
   27. 「もう一度解除したら吸盤のブロック以外まだ物理化してる」→ 解除時のブロック走査をチャンク全体走査に変更し、取りこぼしと残存時のログ出力を追加
   28. 「アセンブラーを壊して付け直したら直る」→ 前回の走査変更が未適用だったのを是正し、古いリンクをクリック位置から復旧できるようにした
+  29. 「修正」（サブレベル＝船が次元移動できない問題）
+     → Sable 2.0.6 を実際に解析し、Sable サブレベルを地球 ⇄ 宇宙で丸ごと引っ越しさせる実装を追加
+- ユーザーの発言: 「修正」
+- エージェントがやったこと:
+  - Sable の公開ソース（GitHub `ryanhcode/sable`、タグ `mc1.21.1-2.0.6-neoforge`）で API を実機確認
+    - `ServerSubLevelContainer.allocateSubLevel(UUID, int, int, Pose3d)`
+    - `ServerLevelPlot#save()` / `#load(CompoundTag)`
+    - `PhysicsPipeline#teleport` / `#addLinearAndAngularVelocity` / `#getLinearVelocity` / `#getAngularVelocity`
+    - `ServerSubLevel.latestLinearVelocity` などのフィールド
+  - `space/SubLevelTransition.java` を新規作成（1tick 以内で完結する船の次元移送）
+    - 元次元のプロットを NBT に保存 → 移動先コンテナに **同じ UUID** で確保（スラスターや
+      Physics Assembler の `subLevelId` リンクを維持するため）→ プロットをロード →
+      姿勢と速度を復元 → 元のサブレベルを削除
+    - 移動先で同じプロット座標が空いていればそれを使い、埋まっていれば空きプロットを探して
+      ブロックエンティティの座標（プロット絶対座標）を差分だけ補正
+    - 船の上に乗っているエンティティ（プレイヤー・MOB・アイテム）を船と同じ相対位置で一緒に移送
+  - `space/SpacePhysicsEvents.java` を修正
+    - Overworld で `Y >= 384` に達した船を宇宙（`Y = 64`）へ移送
+    - 宇宙で `Y <= 32` まで落下した船を Overworld（`Y = 352`）へ移送
+    - 船を先に処理し、その後にプレイヤー処理を行うことで「船から落ちる」現象を防止
+  - `gradle.properties` を `0.0.1.2` に更新

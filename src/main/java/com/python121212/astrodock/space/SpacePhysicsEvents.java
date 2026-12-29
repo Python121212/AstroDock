@@ -29,6 +29,7 @@ public final class SpacePhysicsEvents {
     private static final Vector3d SCRATCH_POS = new Vector3d();
     private static final Vector3d SCRATCH_IMPULSE = new Vector3d();
     private static final List<Entity> SCRATCH_ENTITIES = new ArrayList<>();
+    private static final List<ServerSubLevel> SCRATCH_SUB_LEVELS = new ArrayList<>();
 
     private SpacePhysicsEvents() {
     }
@@ -50,6 +51,40 @@ public final class SpacePhysicsEvents {
 
     private static void tickOverworld(ServerLevel overworld) {
         ServerLevel space = overworld.getServer().getLevel(SpaceDimension.SPACE);
+
+        // Sable sub-levels: gentle upward counter-gravity in the upper atmosphere, and a full
+        // seamless transfer into the space dimension once they cross the boundary. Ships are
+        // handled before players so a player standing on deck is carried across with their ship
+        // instead of falling out of it.
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(overworld);
+        if (container != null) {
+            var pipeline = container.physicsSystem().getPipeline();
+            SCRATCH_SUB_LEVELS.clear();
+            for (ServerSubLevel subLevel : container.getAllSubLevels()) {
+                var pose = subLevel.logicalPose();
+                if (pose == null) {
+                    continue;
+                }
+                double y = pose.position().y();
+                if (y <= SpaceDimension.OVERWORLD_ATMO_START_Y) {
+                    continue;
+                }
+                if (space != null && y >= SpaceDimension.OVERWORLD_EXIT_Y) {
+                    SCRATCH_SUB_LEVELS.add(subLevel);
+                    continue;
+                }
+                double spaceFactor = SpaceDimension.getOverworldSpaceFactor(y);
+                applyCounterGravity(pipeline, subLevel, spaceFactor * 0.8);
+            }
+
+            // Transfers happen after iteration: they add/remove sub-levels in both containers.
+            if (space != null) {
+                for (ServerSubLevel subLevel : SCRATCH_SUB_LEVELS) {
+                    SubLevelTransition.transfer(subLevel, space, SpaceDimension.SPACE_ARRIVAL_Y);
+                }
+            }
+            SCRATCH_SUB_LEVELS.clear();
+        }
 
         // Players: gentle low gravity near top of Overworld, then seamless transition to Space.
         for (ServerPlayer player : new ArrayList<>(overworld.players())) {
@@ -73,28 +108,37 @@ public final class SpacePhysicsEvents {
                 player.fallDistance = 0.0F;
             }
         }
+    }
 
-        // Sable sub-levels in upper Overworld atmosphere: gentle upward counter-gravity.
-        ServerSubLevelContainer container = SubLevelContainer.getContainer(overworld);
+    private static void tickSpace(ServerLevel space) {
+        ServerLevel overworld = space.getServer().getLevel(Level.OVERWORLD);
+
+        // Sable sub-levels: zero gravity while in space, and a seamless re-entry into the
+        // Overworld once a ship drops below the Earth boundary. Handled before entities so the
+        // crew is carried down together with their ship.
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(space);
         if (container != null) {
             var pipeline = container.physicsSystem().getPipeline();
+            SCRATCH_SUB_LEVELS.clear();
             for (ServerSubLevel subLevel : container.getAllSubLevels()) {
                 var pose = subLevel.logicalPose();
                 if (pose == null) {
                     continue;
                 }
-                double y = pose.position().y();
-                if (y <= SpaceDimension.OVERWORLD_ATMO_START_Y) {
+                if (overworld != null && pose.position().y() <= SpaceDimension.SPACE_ENTRY_Y) {
+                    SCRATCH_SUB_LEVELS.add(subLevel);
                     continue;
                 }
-                double spaceFactor = SpaceDimension.getOverworldSpaceFactor(y);
-                applyCounterGravity(pipeline, subLevel, spaceFactor * 0.8);
+                applyCounterGravity(pipeline, subLevel, 1.0);
             }
-        }
-    }
 
-    private static void tickSpace(ServerLevel space) {
-        ServerLevel overworld = space.getServer().getLevel(Level.OVERWORLD);
+            if (overworld != null) {
+                for (ServerSubLevel subLevel : SCRATCH_SUB_LEVELS) {
+                    SubLevelTransition.transfer(subLevel, overworld, SpaceDimension.OVERWORLD_ENTRY_Y);
+                }
+            }
+            SCRATCH_SUB_LEVELS.clear();
+        }
 
         // Collect all entities that dropped below the Earth re-entry boundary.
         SCRATCH_ENTITIES.clear();
@@ -126,15 +170,6 @@ public final class SpacePhysicsEvents {
                 }
             }
             SCRATCH_ENTITIES.clear();
-        }
-
-        // Zero gravity for all Sable sub-levels inside astrodock:space.
-        ServerSubLevelContainer container = SubLevelContainer.getContainer(space);
-        if (container != null) {
-            var pipeline = container.physicsSystem().getPipeline();
-            for (ServerSubLevel subLevel : container.getAllSubLevels()) {
-                applyCounterGravity(pipeline, subLevel, 1.0);
-            }
         }
     }
 
