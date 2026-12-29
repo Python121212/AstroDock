@@ -24,6 +24,7 @@ import com.python121212.astrodock.item.SuperGlueItem;
 import com.python121212.astrodock.network.SubLevelHitPackets;
 import com.python121212.astrodock.physics.FallSoundEvents;
 import com.python121212.astrodock.space.SpacePhysicsEvents;
+import com.python121212.astrodock.space.SubLevelTransition;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -106,10 +107,15 @@ public class AstroDock {
         // Seamless high-altitude / space gravity reduction (Y = 1,600 .. 10,000+)
         NeoForge.EVENT_BUS.addListener(SpacePhysicsEvents::onLevelTick);
 
+        // Ships queued for a dimension transfer are spawned a few ticks later, once the
+        // clients on the other side have finished switching dimensions.
+        NeoForge.EVENT_BUS.addListener(SubLevelTransition::onServerTick);
+
         // Super Glue areas are cached per dimension; drop that cache when
         // the server stops, otherwise a different save opened in the same
         // JVM would inherit the previous world's glue areas.
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> GlueData.clearAll());
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> SubLevelTransition.clearPending());
 
         // Optional TaCZ integration (official NeoForge 1.21.1). The
         // integration class is only loaded when TaCZ is present, so
