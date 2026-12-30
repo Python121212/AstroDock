@@ -905,3 +905,17 @@
   - Actions（run 52681862201）で Release を公開:
     https://github.com/Python121212/AstroDock/releases/tag/v0.0.1.5
     （添付: astrodock-0.0.1.5.jar、約197KB、通常公開・自動生成ノート）
+
+## 75. /astrodock goto のパースエラー修正（v0.0.1.6 テストビルド）
+
+- ユーザーからスクリーンショット共有（latest-3.log と同じ場面）
+  - チャット通知は表示されていたが、クリックTPが2回とも
+    「引数の区切りに空白が必要ですが、つながっています」で失敗していた
+- 原因: dimension 引数に StringArgumentType.word() を使っていたため、
+  コロン `:` を含む "astrodock:space" を1つの単語として読めなかった
+- エージェントがやったこと:
+  - SpaceCommands の dimension 引数を ResourceLocationArgument.id() に変更
+    （取得は ResourceLocationArgument.getId）
+  - テストビルド用に mod_version を 0.0.1.6 に更新
+  - GitHub Actions（run 52683025497）でビルド成功、artifact に astrodock-0.0.1.6.jar
+  - v0.0.1.6 の正式リリース（PRマージ＋タグ）はユーザーのテスト結果後に判断
