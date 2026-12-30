@@ -887,4 +887,6 @@
     - SpaceCommands に /astrodock goto <dimension> <x> <y> <z> を追加
       （クリックで実行され、指定ディメンションの座標へテレポート）
     - /astrodock rescue の権限チェックはサブコマンド側へ移動（goto は一時機能のため無制限）
-  - ビルド確認は未実施（作業環境に Java が無く Gradle を実行できなかった）
+  - GitHub Actions（run 52680998229）でビルド確認: 初回は Style.applyFormats が
+    1.21.1 に無いためコンパイルエラー → withUnderlined/withColor に修正して再push、
+    成功。jar（astrodock-jar、約183KB）が artifact として保存された
