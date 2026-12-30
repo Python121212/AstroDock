@@ -3,7 +3,7 @@ package com.python121212.astrodock.space;
 import java.util.Set;
 
 import com.mojang.brigadier.arguments.DoubleArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
@@ -46,19 +46,14 @@ public final class SpaceCommands {
                 // ship can be inspected right after a crossing. Remove together with the
                 // announcement once dimension transfers are reliable.
                 .then(Commands.literal("goto")
-                        .then(Commands.argument("dimension", StringArgumentType.word())
+                        .then(Commands.argument("dimension", ResourceLocationArgument.id())
                                 .then(Commands.argument("x", DoubleArgumentType.doubleArg())
                                         .then(Commands.argument("y", DoubleArgumentType.doubleArg())
                                                 .then(Commands.argument("z", DoubleArgumentType.doubleArg())
                                                         .executes(context -> {
                                                             ServerPlayer player = context.getSource().getPlayer();
-                                                            ResourceLocation dimensionId = ResourceLocation.tryParse(
-                                                                    StringArgumentType.getString(context, "dimension"));
-                                                            if (dimensionId == null) {
-                                                                context.getSource().sendFailure(
-                                                                        Component.literal("[AstroDock] invalid dimension"));
-                                                                return 0;
-                                                            }
+                                                            ResourceLocation dimensionId =
+                                                                    ResourceLocationArgument.getId(context, "dimension");
                                                             ServerLevel target = context.getSource().getServer()
                                                                     .getLevel(ResourceKey.create(Registries.DIMENSION, dimensionId));
                                                             if (target == null) {

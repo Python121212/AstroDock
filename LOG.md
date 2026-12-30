@@ -890,3 +890,32 @@
   - GitHub Actions（run 52680998229）でビルド確認: 初回は Style.applyFormats が
     1.21.1 に無いためコンパイルエラー → withUnderlined/withColor に修正して再push、
     成功。jar（astrodock-jar、約183KB）が artifact として保存された
+
+## 74. v0.0.1.5 リリース公開（2026-12-30）
+
+- ユーザーの発言: 「リリースに追加 名前など確認してから」
+  → 確認の結果を提示し、以下を確認のうえ実施
+  - バージョン/タグ名: v0.0.1.5（従来どおり mod_version を上げた）
+  - 土台: 先に PR #149 で main へマージし、main 先端（マージコミット d447ab1）にタグ
+  - 内容: 一時デバッグ機能（移動先チャット表示＋クリックTP／/astrodock goto）を含んだまま公開
+- エージェントがやったこと:
+  - gradle.properties の mod_version を 0.0.1.5 に更新（README の表示も追随）
+  - PR #149（arena/2193e2bb-astrodock → main）を作成しマージ
+  - 注釈付きタグ v0.0.1.5 を main 先端に付け push
+  - Actions（run 52681862201）で Release を公開:
+    https://github.com/Python121212/AstroDock/releases/tag/v0.0.1.5
+    （添付: astrodock-0.0.1.5.jar、約197KB、通常公開・自動生成ノート）
+
+## 75. /astrodock goto のパースエラー修正（v0.0.1.6 テストビルド）
+
+- ユーザーからスクリーンショット共有（latest-3.log と同じ場面）
+  - チャット通知は表示されていたが、クリックTPが2回とも
+    「引数の区切りに空白が必要ですが、つながっています」で失敗していた
+- 原因: dimension 引数に StringArgumentType.word() を使っていたため、
+  コロン `:` を含む "astrodock:space" を1つの単語として読めなかった
+- エージェントがやったこと:
+  - SpaceCommands の dimension 引数を ResourceLocationArgument.id() に変更
+    （取得は ResourceLocationArgument.getId）
+  - テストビルド用に mod_version を 0.0.1.6 に更新
+  - GitHub Actions（run 52683025497）でビルド成功、artifact に astrodock-0.0.1.6.jar
+  - v0.0.1.6 の正式リリース（PRマージ＋タグ）はユーザーのテスト結果後に判断
