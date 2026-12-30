@@ -400,7 +400,8 @@ public final class SubLevelTransition {
                         pending.target.dimension().location() + " (" + formatVec(to) + ") [クリックでTP]")
                 .withStyle(style -> style
                         .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, teleportCommand))
-                        .applyFormats(ChatFormatting.UNDERLINED, ChatFormatting.AQUA));
+                        .withUnderlined(true)
+                        .withColor(ChatFormatting.AQUA));
 
         Component head = Component.literal("[AstroDock] サブレベル移動: "
                         + pending.sourceDimension.location() + " (" + formatVec(from) + ") -> ")
