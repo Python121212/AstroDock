@@ -5,7 +5,7 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 - Minecraft: 1.21.1
 - NeoForge: 21.1.268
 - Mod ID: `astrodock`
-- バージョン: [0.0.1.5](https://github.com/Python121212/AstroDock/releases)
+- バージョン: [0.0.1.6](https://github.com/Python121212/AstroDock/releases)
 - Java: 21
 - ビルドツール: Gradle (ModDevGradle)
 
