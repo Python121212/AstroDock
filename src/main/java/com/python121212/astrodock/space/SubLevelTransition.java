@@ -26,6 +26,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -296,6 +297,7 @@ public final class SubLevelTransition {
 
         PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
         copy.logicalPose().set(pose);
+        fixRotationPoint(copy);
         pipeline.teleport(copy, pose.position(), pose.orientation());
         copy.updateLastPose();
         pipeline.addLinearAndAngularVelocity(copy, linearVelocity, angularVelocity);
@@ -351,6 +353,7 @@ public final class SubLevelTransition {
 
         PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
         copy.logicalPose().set(pending.pose);
+        fixRotationPoint(copy);
         pipeline.teleport(copy, pending.pose.position(), pending.pose.orientation());
         copy.updateLastPose();
         pipeline.addLinearAndAngularVelocity(copy, pending.linearVelocity, pending.angularVelocity);
@@ -379,6 +382,26 @@ public final class SubLevelTransition {
     }
 
     /**
+     * Points the sub-level's rotationPoint at its (destination) plot center.
+     *
+     * <p>A pose copied from the source sub-level carries the SOURCE plot's rotationPoint, but Sable
+     * transforms blocks for rendering and entity collision as
+     * {@code position + R * (block - rotationPoint)}. With a stale rotationPoint the transferred
+     * ship is displaced by the inter-plot offset (~260k blocks between plot (0, 0) and the top of
+     * the grid), so it is neither visible nor solid at its logical position even though every
+     * server-side step succeeded. Mirrors {@code SubLevelAssemblyHelper}, which anchors the
+     * rotationPoint at the plot center block.</p>
+     */
+    private static void fixRotationPoint(ServerSubLevel subLevel) {
+        ServerLevelPlot plot = subLevel.getPlot();
+        if (plot == null) {
+            return;
+        }
+        BlockPos center = plot.getCenterBlock();
+        subLevel.logicalPose().rotationPoint().set(center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5);
+    }
+
+    /**
      * TEMPORARY debug aid: announces where a transferred sub-level ended up so dimension crossings
      * can be verified in-game. The destination part is clickable and teleports the clicker there
      * (via {@code /astrodock goto}); every recipient also sees how far the sub-level now is from
@@ -393,6 +416,8 @@ public final class SubLevelTransition {
         Vector3d from = pending.sourcePosition;
         Vector3d to = pending.pose.position();
         double jumpDistance = distance(from.x, from.y, from.z, to.x, to.y, to.z);
+        double speed = distance(0.0, 0.0, 0.0,
+                pending.linearVelocity.x, pending.linearVelocity.y, pending.linearVelocity.z);
 
         String teleportCommand = String.format(Locale.ROOT, "/astrodock goto %s %.1f %.1f %.1f",
                 pending.target.dimension().location(), to.x, to.y, to.z);
@@ -406,7 +431,8 @@ public final class SubLevelTransition {
         Component head = Component.literal("[AstroDock] サブレベル移動: "
                         + pending.sourceDimension.location() + " (" + formatVec(from) + ") -> ")
                 .append(destination)
-                .append(Component.literal(" | 元位置から約" + formatDistance(jumpDistance) + "ブロック | "));
+                .append(Component.literal(" | 元位置から約" + formatDistance(jumpDistance)
+                        + "ブロック | 速度 約" + formatDistance(speed) + "ブロック/秒 | "));
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             double distance = distance(player.getX(), player.getY(), player.getZ(), to.x, to.y, to.z);
