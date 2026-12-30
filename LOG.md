@@ -930,3 +930,29 @@
   - Actions（run 52683706042）で Release を公開:
     https://github.com/Python121212/AstroDock/releases/tag/v0.0.1.6
     （添付: astrodock-0.0.1.6.jar、約197KB、通常公開・自動生成ノート）
+
+## 77. rotationPoint 修正＋v0.0.1.7 リリース（2026-12-30）
+
+- ユーザーの発言（要約）: 「修正」
+  （根拠: latest-4.log＋F3スクリーンショット置き場の座標で Sub-Levels: 0、
+   クリックTP自体は成功したが船が全く無い状態だった）
+- 原因（Sable 2.0.6 ソースで確認）:
+  - Pose3d の rotationPoint はコピー時にそのまま移る。移行処理は移行元の船の姿勢を
+    コピーして位置だけ書き換えていたため、rotationPoint が移行元区画のまま残った
+  - Sable は描画・衝突を position + R*(block - rotationPoint) で変換するため、
+    区画 (0,0)→(127,124) の移行では船が約26万ブロックずれた位置に描画・衝突され、
+    論理位置には見えず当たらなかった（サーバー処理自体は全て成功していた）
+- エージェントがやったこと:
+  - SubLevelTransition に fixRotationPoint() を追加し、spawn() と relocate() の両方で
+    移行先区画の中心（plot.getCenterBlock()）へ rotationPoint を再設定
+    （Sable 自身の SubLevelAssemblyHelper と同じ考え方）
+  - 一時デバッグ通知に速度（ブロック/秒）を追加（漂い追跡用）
+  - mod_version を 0.0.1.7 に更新
+  - PR #151 をマージ（main 先端 85e01a7）、タグ v0.0.1.7 を公開
+  - Actions（run 52688978857）で Release を公開:
+    https://github.com/Python121212/AstroDock/releases/tag/v0.0.1.7
+    （添付: astrodock-0.0.1.7.jar、約197KB）
+- 残件:
+  - 修正前に移行された船は保存時の rotationPoint が古いままなので、ロード後もずれる
+    可能性がある（救済は relocate 経由＝/astrodock rescue だが低区画側のみ対象）
+  - f44fa107 の区画 (0,0) 重複記録によるロード失敗は別件として継続
