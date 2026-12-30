@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.joml.Vector3d;
@@ -24,12 +25,17 @@ import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -144,7 +150,9 @@ public final class SubLevelTransition {
                 name,
                 oldUuid,
                 riders,
-                SPAWN_DELAY_TICKS));
+                SPAWN_DELAY_TICKS,
+                source.dimension(),
+                new Vector3d(sourcePos)));
 
         AstroDock.LOGGER.info("[AstroDock] queued sub-level {} ({} riders) {} -> {} at Y {}",
                 oldUuid, riders.size(), source.dimension().location(), target.dimension().location(), targetY);
@@ -362,11 +370,64 @@ public final class SubLevelTransition {
         }
 
         nudgeTracking(pending.target, pending.pose.position());
+        announceTransfer(pending);
 
         AstroDock.LOGGER.info("[AstroDock] spawned sub-level {} as {} in {} at {} plot ({}, {}) ({} riders re-placed)",
                 pending.oldUuid, newUuid, pending.target.dimension().location(), pending.pose.position(),
                 plot[0], plot[1], pending.riders.size());
         return true;
+    }
+
+    /**
+     * TEMPORARY debug aid: announces where a transferred sub-level ended up so dimension crossings
+     * can be verified in-game. The destination part is clickable and teleports the clicker there
+     * (via {@code /astrodock goto}); every recipient also sees how far the sub-level now is from
+     * them and from where it started. Remove once dimension transfers are reliable.
+     */
+    private static void announceTransfer(PendingTransfer pending) {
+        var server = pending.target.getServer();
+        if (server == null || server.getPlayerList().getPlayers().isEmpty()) {
+            return;
+        }
+
+        Vector3d from = pending.sourcePosition;
+        Vector3d to = pending.pose.position();
+        double jumpDistance = distance(from.x, from.y, from.z, to.x, to.y, to.z);
+
+        String teleportCommand = String.format(Locale.ROOT, "/astrodock goto %s %.1f %.1f %.1f",
+                pending.target.dimension().location(), to.x, to.y, to.z);
+        Component destination = Component.literal(
+                        pending.target.dimension().location() + " (" + formatVec(to) + ") [クリックでTP]")
+                .withStyle(style -> style
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, teleportCommand))
+                        .withUnderlined(true)
+                        .withColor(ChatFormatting.AQUA));
+
+        Component head = Component.literal("[AstroDock] サブレベル移動: "
+                        + pending.sourceDimension.location() + " (" + formatVec(from) + ") -> ")
+                .append(destination)
+                .append(Component.literal(" | 元位置から約" + formatDistance(jumpDistance) + "ブロック | "));
+
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            double distance = distance(player.getX(), player.getY(), player.getZ(), to.x, to.y, to.z);
+            player.sendSystemMessage(head.copy()
+                    .append(Component.literal("あなたから約" + formatDistance(distance) + "ブロック")));
+        }
+    }
+
+    private static double distance(double x1, double y1, double z1, double x2, double y2, double z2) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double dz = z2 - z1;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static String formatVec(Vector3d vector) {
+        return String.format(Locale.ROOT, "%.1f, %.1f, %.1f", vector.x, vector.y, vector.z);
+    }
+
+    private static String formatDistance(double value) {
+        return String.format(Locale.ROOT, "%.1f", value);
     }
 
     /**
@@ -567,6 +628,8 @@ public final class SubLevelTransition {
         private final String name;
         private final UUID oldUuid;
         private final List<Rider> riders;
+        private final ResourceKey<Level> sourceDimension;
+        private final Vector3d sourcePosition;
         private int delay;
 
         private PendingTransfer(
@@ -579,7 +642,9 @@ public final class SubLevelTransition {
                 String name,
                 UUID oldUuid,
                 List<Rider> riders,
-                int delay) {
+                int delay,
+                ResourceKey<Level> sourceDimension,
+                Vector3d sourcePosition) {
             this.target = target;
             this.pose = pose;
             this.plotTag = plotTag;
@@ -590,6 +655,8 @@ public final class SubLevelTransition {
             this.oldUuid = oldUuid;
             this.riders = riders;
             this.delay = delay;
+            this.sourceDimension = sourceDimension;
+            this.sourcePosition = sourcePosition;
         }
     }
 }

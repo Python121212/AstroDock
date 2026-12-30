@@ -5,11 +5,11 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 - Minecraft: 1.21.1
 - NeoForge: 21.1.268
 - Mod ID: `astrodock`
-- バージョン: [0.0.0.1](https://github.com/Python121212/AstroDock/releases)
+- バージョン: [0.0.1.5](https://github.com/Python121212/AstroDock/releases)
 - Java: 21
 - ビルドツール: Gradle (ModDevGradle)
 
-> 宇宙機能は** v0.0.0.1 で全て削除**しました。現在の版に宇宙・惑星セクター・高度ゾーンは含まれません。
+> 高度を上げていくと大気が薄くなり、重力が弱まって、やがて宇宙空間へシームレスに移行します（下の「宇宙（大気・無重力）」参照）。
 
 ## 使い方（プレイヤー向け）
 
@@ -53,6 +53,15 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 - 設定 `taczIntegrationEnabled`（既定オン）で無効化できます
 - 銃を持っている間は、殴り・長押し壊し（左クリックの通常操作）は無効になります（射撃はそのまま）。素手や他のアイテムのときだけ殴れます
 
+## 宇宙（大気・無重力）
+
+- 高度が上がるほど大気が薄くなり（Y = 640 あたりから空が暗くなり始めます）、重力は Y = 1,600 あたりから緩やかに弱まり、Y = 10,000 で無重力になります
+- オーバーワールドで Y = 384 を超えると、読み込み画面なしで宇宙ディメンション（`astrodock:space`、到着時は Y = 64）へシームレスに移行します。逆に宇宙側で Y = 32 以下まで落下すると、オーバーワールド（Y = 352）へ戻ります。位置・速度・向きは引き継がれます
+- 物理化した船（サブレベル）は、甲板に乗っているプレイヤーを連れて自動で宇宙へ移行します。落下するとオーバーワールドに戻ります
+- 高度が上がるほど空に星が見え始め、遠くに地球の球体が見えるようになります
+- 設定 `spaceEnabled`（既定オン）で無効化できます
+- 管理用コマンド `/astrodock rescue`（権限レベル2）: 転送された船が、止まっている（未ロードの）船の区画を奪ってしまった場合に、低高度の区画にいるサブレベルを高高度側へ移動して救済します。実行後はワールドを再読み込みしてください
+
 ## 設定
 
 `config/astrodock-common.toml`（または Mods 画面から AstroDock の設定）で変更できます。
@@ -61,6 +70,7 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 | --- | --- | --- |
 | `thrusterStrength` | `1.0` | スラスター／ノズルの推力倍率（0〜10） |
 | `taczIntegrationEnabled` | `true` | TaCZ連携（弾で押す／壊す）の有効／無効 |
+| `spaceEnabled` | `true` | 高高度の大気・宇宙（シームレスなディメンション移行と無重力化）の有効／無効 |
 
 ## 開発者向け
 
@@ -83,7 +93,7 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
 - `src/main/java/com/python121212/astrodock/` — モッド本体の Java コード
   - `AstroDock.java` — メインクラス（`@Mod("astrodock")`）・各ブロック/アイテム/タブの登録
   - `AstroDockClient.java` — クライアント専用の登録（イベント・レンダラー）
-  - `Config.java` — 設定（推力を含む）
+  - `Config.java` — 設定（推力・TaCZ連携・宇宙の有効化）
   - `block/PhysicsAssemblerBlock.java` — フィジクス・アセンブラー本体（Sable で組み立て/分解）
   - `block/entity/PhysicsAssemblerBlockEntity.java` — 組み立てたサブレベルの記録と、分解時の姿勢合わせ
   - `block/AbstractThrusterBlock.java` / `ThrusterBlock.java` / `NozzleBlock.java` — スラスターとノズル
@@ -94,9 +104,15 @@ Minecraft **1.21.1** 用の **NeoForge** モッドです。
   - `network/SubLevelHitPackets.java` — 殴る／長押し破壊／ヒビ／グルー操作のパケットとサーバー側処理
   - `physics/FallSoundEvents.java` — 物理化ブロックの衝突音
   - `integration/TaczBulletIntegration.java` — TaCZ 連携（任意）
-  - `client/` — パンチ・グルーの操作と描画、スラスターのジェット炎
+  - `client/` — パンチ・グルーの操作と描画、スラスターのジェット炎、宇宙の空・星・地球の描画（`SpaceClientEvents.java`）
+  - `space/` — 宇宙機能一式
+    - `space/AtmosphereZone.java` — 高度ゾーン（〜Y = 10,000）と重力・大気・空の暗さの連続カーブ
+    - `space/SpaceDimension.java` — `astrodock:space` ディメンションと移行座標（Y = 384 で上昇／Y = 32 で落下）
+    - `space/SpacePhysicsEvents.java` — プレイヤー・落下物・サブレベルのシームレス移行と無重力化
+    - `space/SubLevelTransition.java` — 船（サブレベル）のディメンション間コピー移行と `/astrodock rescue` の実体
+    - `space/SpaceCommands.java` — `/astrodock rescue` コマンドの登録
 - `src/main/resources/assets/astrodock/` — モデル・テクスチャ・blockstates・翻訳（en_us / ja_jp）
-- `src/main/resources/data/astrodock/` — レシピ、ルートテーブル（アセンブラー／スラスター／ノズル）
+- `src/main/resources/data/astrodock/` — レシピ4件（アセンブラー／スーパーグルー／スラスター／ノズル）、ルートテーブル3件、宇宙ディメンション定義（`dimension/`・`dimension_type/`）
 - `src/main/resources/data/minecraft/tags/block/mineable/pickaxe.json` — ツルハシで速く掘れるようにするタグ
 - `src/main/templates/META-INF/neoforge.mods.toml` — モッド情報（ビルド時に生成・展開されます）
 - `gradle.properties` — Minecraft / NeoForge / Sable / モッドのバージョン設定
