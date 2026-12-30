@@ -919,3 +919,14 @@
   - テストビルド用に mod_version を 0.0.1.6 に更新
   - GitHub Actions（run 52683025497）でビルド成功、artifact に astrodock-0.0.1.6.jar
   - v0.0.1.6 の正式リリース（PRマージ＋タグ）はユーザーのテスト結果後に判断
+
+## 76. v0.0.1.6 リリース公開（2026-12-30）
+
+- ユーザーの発言: 「必ずjarを生成したらリリースに設置」
+  → 以後は jar 生成のたびに Release へ設置する運用とし、75項のテストビルドを正式公開
+- エージェントがやったこと:
+  - PR #150（arena/2193e2bb-astrodock → main）を作成・マージ（マージコミット 3310c3b）
+  - 注釈付きタグ v0.0.1.6 を main 先端に付け push
+  - Actions（run 52683706042）で Release を公開:
+    https://github.com/Python121212/AstroDock/releases/tag/v0.0.1.6
+    （添付: astrodock-0.0.1.6.jar、約197KB、通常公開・自動生成ノート）
